@@ -1,0 +1,8 @@
+{
+  "name": "parking-panic",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev":"vite --host 0.0.0.0","build":"vite build","preview":"vite preview --host 0.0.0.0","models":"node scripts/models.js"},
+  "dependencies": {"three":"0.183.2","meshoptimizer":"1.0.1"},
+  "devDependencies": {"vite":"7.3.8"}
+}

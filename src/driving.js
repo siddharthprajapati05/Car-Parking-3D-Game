@@ -1,0 +1,195 @@
+import { MathUtils } from 'three';
+import { baySize, roadSlope } from './levels.js';
+
+const { clamp, damp } = MathUtils;
+const axes = (angle) => [[Math.cos(angle), -Math.sin(angle)], [Math.sin(angle), Math.cos(angle)]];
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1];
+export const parkingHold = 1.15;
+
+export function parkingCheck(car, level) {
+  const [x,z,angle] = level.bay;
+  const [side,front] = axes(angle);
+  const offset = [car.x-x,car.z-z];
+  const gate=level.gates?.[car.gate];
+  const target=gate?[car.x-gate[0],car.z-gate[1]]:offset;
+  const distance = Math.hypot(...target);
+  const [carSide,carFront] = axes(car.angle);
+  const heading = Math.atan2(-dot(carSide,target),-dot(carFront,target));
+  const alignment = Math.acos(Math.min(1,Math.abs(Math.cos(car.angle-angle))));
+  const bayWidth=level.bayWidth??baySize.width;
+  const width = Math.cos(alignment)*car.w/2 + Math.sin(alignment)*car.d/2;
+  const length = Math.cos(alignment)*car.d/2 + Math.sin(alignment)*car.w/2;
+  const sideOffset = Math.abs(dot(side,offset)), lengthOffset = Math.abs(dot(front,offset));
+  // Match the painted outline, including the width of the paint.
+  const inside = sideOffset+width <= bayWidth/2+.04 &&
+    lengthOffset+length <= baySize.length/2+.04;
+  const aligned = alignment <= Math.PI/8;
+  const stopped = Math.abs(car.speed) <= .32;
+  return {distance,heading,inside,aligned,stopped,gate,
+    near:!gate&&sideOffset < baySize.width && lengthOffset < baySize.length*.8};
+}
+
+function footprintPoints(pose,[side,front]) {
+  const w=pose.w/2,d=pose.d/2;
+  const local=pose.footprint??[[-w,-d],[w,-d],[w,d],[-w,d]];
+  return local.map(([x,z])=>[pose.x+side[0]*x+front[0]*z,pose.z+side[1]*x+front[1]*z]);
+}
+
+function polygonsOverlap(a,b) {
+  for(const polygon of [a,b]) for(let i=0;i<polygon.length;i++) {
+    const [x,z]=polygon[i], next=polygon[(i+1)%polygon.length];
+    const normal=[z-next[1],next[0]-x];
+    const ap=a.map((point)=>dot(point,normal)), bp=b.map((point)=>dot(point,normal));
+    if(Math.max(...ap)<=Math.min(...bp)||Math.max(...bp)<=Math.min(...ap)) return false;
+  }
+  return true;
+}
+
+export function overlaps(a, b) {
+  const dx=b.x-a.x, dz=b.z-a.z;
+  const bound=(a.w+a.d+b.w+b.d)/2;
+  if(Math.abs(dx)>=bound||Math.abs(dz)>=bound) return false;
+  const A = axes(a.angle), B = axes(b.angle), offset = [dx,dz];
+  if(a.footprint||b.footprint) return polygonsOverlap(footprintPoints(a,A),footprintPoints(b,B));
+  return [...A, ...B].every((axis) =>
+    Math.abs(dot(offset, axis)) <
+      a.w/2 * Math.abs(dot(A[0],axis)) + a.d/2 * Math.abs(dot(A[1],axis)) +
+      b.w/2 * Math.abs(dot(B[0],axis)) + b.d/2 * Math.abs(dot(B[1],axis)));
+}
+
+export function crossesGate(from,to,gate) {
+  if(!gate) return false;
+  const [x,z,width,angle=Math.PI]=gate;
+  const [side,forward]=axes(angle);
+  const start=[from.x-x,from.z-z], end=[to.x-x,to.z-z];
+  const before=dot(start,forward), after=dot(end,forward);
+  if(before>0||after<=0) return false;
+  const t=-before/(after-before);
+  return Math.abs(MathUtils.lerp(dot(start,side),dot(end,side),t))<width/2;
+}
+
+export function wheelSteering(spec,steer,index) {
+  if(index>=2) return 0;
+  const side=index%2===0?-1:1, sign=Math.sign(steer);
+  if(!spec.track) return steer*(1+side*.13*sign);
+  if(Math.abs(steer)<1e-5) return 0;
+  const radius=spec.base/Math.abs(Math.tan(steer));
+  return sign*Math.atan(spec.base/(radius-sign*side*spec.track[0]/2));
+}
+
+export function createDrive(spec, level) {
+  return { x:level.start[0], z:level.start[1], angle:level.start[2]+Math.PI, w:spec.width,
+    d:spec.length, footprint:spec.footprint, wheelTravel:spec.track?[0,0,0,0]:undefined, speed:0, steer:0, gear:'D', shift:null, damage:0, pitch:0, roll:0,
+    travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0 };
+}
+
+export function driveStep(car, spec, input, world, level, dt) {
+  const wet = level.wet ? .75 : 1;
+  const pedal = Number(input.has('throttle')) - Number(input.has('reverse'));
+  const direction = car.gear === 'D' ? 1 : car.gear === 'R' ? -1 : 0;
+  let brake = input.has('brake');
+  if (car.shift) {
+    if (Math.abs(car.speed) < .22) {
+      car.gear = car.shift;
+      car.shift = null;
+      car.speed = 0;
+    } else brake = true;
+  }
+  if (car.gear === 'D' || car.gear === 'R') {
+    if (pedal && pedal !== direction && Math.abs(car.speed) < .22 && !brake) car.gear = pedal > 0 ? 'D' : 'R';
+    if (pedal && Math.abs(car.speed) > .22 && Math.sign(car.speed) !== pedal) brake = true;
+  }
+  const engaged = car.gear === 'D' ? 1 : car.gear === 'R' ? -1 : 0;
+  const throttle = pedal === engaged && !brake ? pedal : 0;
+  const oldSpeed = car.speed;
+  car.brake = brake || car.gear === 'P';
+  if (car.brake) car.speed = Math.sign(car.speed)*Math.max(0, Math.abs(car.speed)-dt*(7+1450/spec.mass)*wet);
+  else if (throttle) car.speed += throttle*spec.power*dt*Math.max(.2,1-Math.abs(car.speed)/14);
+  else car.speed = damp(car.speed,0,engaged ? 1.12 : .58,dt);
+  if((level.grade||level.bridges)&&!car.brake&&(throttle||Math.abs(car.speed)>.12)) {
+    car.speed-=roadSlope(level,car.x,car.z,Math.sin(car.angle),Math.cos(car.angle))*dt*2.4;
+  }
+  if (Math.abs(car.speed)<.014) car.speed=0;
+  car.speed = clamp(car.speed,-5.1,11.8);
+  const steering = Number(input.has('left')) - Number(input.has('right'));
+  car.steer = damp(car.steer, steering * .59/(1+Math.abs(car.speed)*.055), 8.5,dt);
+  const angular = car.speed / spec.base * Math.tan(car.steer) * wet;
+  car.slip = clamp((Math.abs(angular * car.speed)-2.2*wet)*.25,0,1);
+  const change = angular*dt*(1-car.slip*.30);
+  const mid = car.angle + change/2;
+  const next = { ...car, x:car.x+Math.sin(mid)*car.speed*dt,
+    z:car.z+Math.cos(mid)*car.speed*dt, angle:car.angle+change };
+  car.hit=0; car.cooldown=Math.max(0,car.cooldown-dt);
+  const contact=world.obstacles.find((item)=>(item.vehicle||item.cone)&&overlaps(next,item));
+  if (contact) {
+    car.contact=contact.cone?'cone':'vehicle';
+    car.hit=Math.max(.5,Math.abs(car.speed));
+    car.speed=0;
+    car.hold=0;
+    return false;
+  }
+  if (world.obstacles.some((item)=>!item.vehicle&&!item.cone&&overlaps(next,item))) {
+    if (car.cooldown===0 && Math.abs(car.speed)>.28) {
+      car.hit=Math.abs(car.speed);
+      car.damage=clamp(car.damage+Math.min(32,(1+car.hit*2.5)*spec.mass/1450),0,100);
+      car.cooldown=.40;
+    }
+    car.speed *= -.22;
+  } else {
+    const gate=level.gates?.[car.gate];
+    if(crossesGate(car,next,gate)) car.gate++;
+    car.x=next.x; car.z=next.z; car.angle=next.angle;
+    car.travel += car.speed*dt;
+    if(car.wheelTravel) for(let i=0;i<4;i++) {
+      const axle=i<2?0:1;
+      const side=i%2===0?-1:1;
+      const lateral=side*spec.track[axle]/2;
+      const forward=spec.length/2-spec.frontOverhang-axle*spec.base;
+      const steeringAngle=wheelSteering(spec,car.steer,i);
+      car.wheelTravel[i]+=(car.speed*dt-change*lateral)*Math.cos(steeringAngle)
+        +change*forward*Math.sin(steeringAngle);
+    }
+  }
+  const overBump=world.bump&&Math.abs(car.x-world.bump.x)<1.44&&Math.abs(car.z-world.bump.z)<.45;
+  let frontRise=0, rearRise=0;
+  if(level.breakers) {
+    const sine=Math.sin(car.angle), cosine=Math.cos(car.angle);
+    const axle=spec.base/2;
+    frontRise=breakerRise(level.breakers,car.x+sine*axle,car.z+cosine*axle);
+    rearRise=breakerRise(level.breakers,car.x-sine*axle,car.z-cosine*axle);
+    car.speed=damp(car.speed,0,(frontRise+rearRise)*8,dt);
+  }
+  if(spec.footprint) car.axleRise=[frontRise,rearRise];
+  car.bump=damp(car.bump,Math.max(overBump ? .067 : 0,(frontRise+rearRise)/2),level.breakers ? 17 : 14,dt);
+  const bumpPitch=Math.atan2(rearRise-frontRise,spec.base);
+  car.pitch=damp(car.pitch,clamp((car.speed-oldSpeed)/dt*.008,-.10,.10)+bumpPitch,level.breakers ? 14 : 9,dt);
+  car.roll = damp(car.roll,-angular*car.speed*.013,9,dt);
+  const check=parkingCheck(car,level);
+  const ready=!check.gate&&check.inside&&check.aligned&&check.stopped;
+  car.hold=ready?car.hold+dt:0;
+  return car.hold >= parkingHold;
+}
+
+function breakerRise(breakers,x,z) {
+  for(const bump of breakers) {
+    const [side,forward]=axes(bump.angle);
+    const offset=[x-bump.x,z-bump.z];
+    const depth=Math.abs(dot(offset,forward))/(bump.d/2+.18);
+    if(Math.abs(dot(offset,side))<bump.w/2&&depth<1) return .09*Math.cos(depth*Math.PI/2);
+  }
+  return 0;
+}
+
+export function clearance(car, obstacles, backwards) {
+  const [side, front] = axes(car.angle);
+  const direction = backwards ? -1 : 1;
+  return [-.72,0,.72].map((lane) => {
+    for (let d=.05;d<3.4;d+=.14) {
+      const longitudinal = (car.d/2+d)*direction;
+      const sample={x:car.x+side[0]*lane+front[0]*longitudinal,
+        z:car.z+side[1]*lane+front[1]*longitudinal, w:.12,d:.15,angle:car.angle};
+      if (obstacles.some((obstacle)=>overlaps(sample,obstacle))) return d;
+    }
+    return Infinity;
+  });
+}

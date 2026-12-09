@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#10151c">
+  <meta name="description" content="A realistic browser parking simulator with five environments, precision driving and a customizable garage.">
+  <title>Parking Panic — Precision Parking Simulator</title>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m4 9 6 2m4 0 6-2m-8 5v7"/></symbol>
+  <symbol id="i-garage" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M6 21v-9h12v9M6 16h12M6 19h12"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m12 7 4 5-4 5-4-5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6m3 4 2-2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-3 9 2 2 4-4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 0a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 0 5 6m0-6-5 6"/></symbol>
+  <symbol id="i-headlight" viewBox="0 0 24 24"><path d="M11 6c6-2 9 1 9 6s-3 8-9 6zM3 7l5 2m-5 3 5 2m-5 3 5 2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 6-7 11-7 11s-7-5-7-11a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 5v4m8 1v4m-6 1v4"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Parking Panic home"><span class="brand-icon">P</span><span>PARKING <b>PANIC</b><small>PRECISION PARKING SIMULATOR</small></span></a>
+  <nav class="nav" aria-label="Main navigation">
+    <button aria-current="page" data-page="drive"><svg><use href="#i-wheel"/></svg> DRIVE</button>
+    <button data-page="garage"><svg><use href="#i-garage"/></svg> GARAGE</button>
+    <button data-page="levels"><svg><use href="#i-map"/></svg> LEVELS</button>
+  </nav>
+  <div class="balance" title="Coin balance"><svg><use href="#i-coin"/></svg><strong id="balance">000</strong><span> COINS</span></div>
+</header>
+
+<main id="main">
+  <section id="viewport" aria-label="Parking simulator">
+    <div id="render" aria-hidden="true"></div>
+    <div class="vignette"></div>
+    <div id="drive-ui">
+      <div class="scene-heading">
+        <div class="tag"><i></i> <span id="scene-tag">PRECISION PARKING</span></div>
+        <h1 id="location">Metro Garage</h1>
+        <div class="location"><svg><use href="#i-pin"/></svg><span id="location-detail">Downtown • Level 02</span></div>
+      </div>
+      <aside class="mission glass">
+        <div class="mission-top"><span class="mission-icon">P</span><div><div class="eyebrow">PARKING OBJECTIVE</div><h2>Find your bay</h2></div></div>
+        <div class="bay-route">
+          <span class="bay-arrow" id="bay-arrow" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+          <div><strong id="bay-distance">Target bay</strong><p id="bay-check">Follow the arrow to the marked bay</p></div>
+        </div>
+        <progress id="parking-hold" class="parking-hold" max="1" value="0" aria-label="Parking check progress" hidden></progress>
+        <div class="mission-reward"><svg><use href="#i-coin"/></svg><b id="reward">+120</b> <span>base reward</span></div>
+        <button class="primary" id="start">Start driving <svg><use href="#i-arrow"/></svg></button>
+      </aside>
+      <div id="bay-marker" class="bay-marker" aria-hidden="true" hidden><b>P</b><span>TARGET BAY</span></div>
+      <div class="view-controls">
+        <button id="camera" class="glass icon-button" title="Change camera (C)" aria-label="Change camera"><svg><use href="#i-camera"/></svg></button>
+        <button id="headlights" class="glass icon-button" aria-label="Toggle headlights" title="Headlights (L)"><svg><use href="#i-headlight"/></svg></button>
+        <button id="left-signal" class="glass icon-button turn-left" title="Left indicator (Q)" aria-label="Left indicator" aria-pressed="false"><svg><use href="#i-arrow"/></svg></button>
+        <button id="right-signal" class="glass icon-button" title="Right indicator (E)" aria-label="Right indicator" aria-pressed="false"><svg><use href="#i-arrow"/></svg></button>
+        <button id="restart" class="glass icon-button" aria-label="Restart level" title="Restart level"><svg><use href="#i-reset"/></svg></button>
+      </div>
+      <div id="view-name" class="view-name glass"><svg><use href="#i-camera"/></svg><span>CHASE CAM</span></div>
+      <div class="touch-controls" id="touch-controls">
+        <div><button data-hold="left" aria-label="Steer left">‹</button><button data-hold="right" aria-label="Steer right">›</button></div>
+        <div><button data-hold="reverse" aria-label="Reverse">R</button><button data-hold="brake" aria-label="Brake">■</button><button data-hold="throttle" aria-label="Accelerate">▲</button></div>
+      </div>
+      <div class="telemetry">
+        <div class="stat glass"><svg><use href="#i-clock"/></svg><div><span>TIME LEFT</span><strong id="timer">03:00</strong></div></div>
+        <div class="cluster glass">
+          <div class="gauge" id="gauge"><span id="speed">00</span><small>KM/H</small></div>
+          <div class="cluster-side"><div id="gear" class="gears" aria-label="Transmission"><button data-gear="P">P</button><button data-gear="R">R</button><button data-gear="N">N</button><button data-gear="D" class="selected">D</button></div>
+          <div class="sensor"><span>PARK ASSIST</span><div id="sensor"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+        </div>
+        <div class="stat glass damage"><svg><use href="#i-shield"/></svg><div><span>VEHICLE DAMAGE</span><strong id="damage">0%</strong><progress id="damage-bar" max="100" value="0" aria-label="Vehicle damage"></progress></div></div>
+      </div>
+    </div>
+    <section id="garage-ui" hidden>
+      <div class="scene-heading"><div class="tag"><i></i> SHOWROOM</div><h1>Your Garage</h1></div>
+      <div class="garage-info glass">
+        <div class="eyebrow" id="car-type"></div>
+        <h2 id="car-name"></h2>
+        <dl class="vehicle-specs"><div><dt>Length</dt><dd id="car-length"></dd></div><div><dt>Width</dt><dd id="car-width"></dd></div><div><dt>Weight</dt><dd id="car-weight"></dd></div></dl>
+        <div class="car-switch"><button id="car-prev" aria-label="Previous vehicle">‹</button><select id="car-picker" aria-label="Select a vehicle"></select><button id="car-next" aria-label="Next vehicle">›</button></div>
+        <button id="equip" class="primary"></button>
+      </div>
+      <aside class="customize glass"><h2>Customize</h2><div id="swatches"></div></aside>
+      <div class="showroom-views glass" aria-label="Showroom camera">
+        <button data-showroom="front" aria-pressed="false">Front</button>
+        <button data-showroom="rear" aria-pressed="false">Rear</button>
+        <button data-showroom="rotate" aria-pressed="true">Rotate</button>
+      </div>
+      <div class="view-name glass">DRAG TO ROTATE · SCROLL TO ZOOM</div>
+    </section>
+    <section id="levels-ui" class="overlay" hidden>
+      <div class="overlay-card"><div class="tag"><i></i> <span id="level-count">ALL LEVELS UNLOCKED</span></div><h1>Select a location</h1><div id="level-list"></div></div>
+    </section>
+    <section id="result-ui" class="overlay" hidden>
+      <div class="overlay-card result"><div class="tag"><i></i> SESSION REPORT</div><h1 id="result-title"></h1><p id="result-detail"></p><div class="result-actions"><button id="retry" class="subtle">Retry</button><button id="next-level" class="primary">Next location <svg><use href="#i-arrow"/></svg></button></div></div>
+    </section>
+    <div class="loading" id="loading" role="status"><span></span><p>Preparing the simulator</p></div>
+  </section>
+  <footer class="footer">
+    <div class="key-guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>SPACE</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Esc</kbd> Pause</span></div>
+    <div class="footer-actions"><label class="quality"><svg><use href="#i-settings"/></svg><select id="quality" aria-label="Graphics quality"><option>Low</option><option selected>Medium</option><option>High</option></select></label><button id="audio" class="icon-button" aria-label="Toggle audio" title="Toggle audio"><svg><use href="#i-volume"/></svg></button></div>
+  </footer>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
