@@ -1,12 +1,14 @@
 import * as T from 'three';
 import { cars, carIds, paintColors, glowColors, restoreGarage } from './cars.js';
-import { levels, lotHalfDepth, roadHeight, tollWait } from './levels.js';
+import { baySize, levels, lotHalfDepth, roadHeight, tollWait } from './levels.js';
 import { parkingManeuvers } from './level-designs.js';
 import { createDrive, driveStep, clearance, parkingCheck, parkingHold, practiceDrillResult } from './driving.js';
 import { makeWorld, makeStudio, studioReflection, disposeWorld, loadConcreteTexture, updateStopSignal, updateTollGate } from './world.js';
 import { makeVehicle, makeTraffic, customize, poseVehicle, placeOnRoad, removeVehicle } from './vehicles.js';
 import { DriveAudio } from './audio.js';
 import { connectPlatform, gameplay } from './platform.js';
+import { upcomingTurn, practiceNearImpact, improveRecords } from './drive-assist.js';
+import { drawParkingDiagram } from './parking-diagram.js';
 import './style.css';
 
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map((node)=>[node.id,node]));
@@ -20,7 +22,7 @@ const names=['Chase cam','Cockpit','Top-down','Reverse cam'];
 const qualities=['Low','Medium','High'];
 let defaultQuality=matchMedia('(pointer:coarse)').matches?'Low':'Medium';
 const storageKey='parking-panic.simulator.v1';
-let data={coins:240,owned:[0],selected:0,completed:{},medals:{},kits:{},quality:defaultQuality,muted:false,lastLevel:0};
+let data={coins:240,owned:[0],selected:0,completed:{},medals:{},records:{},kits:{},quality:defaultQuality,muted:false,lastLevel:0};
 let storage, platformMuted=false, focused=true;
 function loadSave(sdk) {
   try { storage=window.localStorage; } catch { /* Some iframes disable standalone storage. */ }
@@ -51,7 +53,7 @@ let drive, countdown=0, gearInHud, previousHud=0, distances=[Infinity,Infinity,I
 let page='drive', scenePage='', levelIndex=levels[data.lastLevel]?data.lastLevel:0, showroomIndex=data.selected;
 let active=false, finished=false, loading=true, booted=false, loadVersion=0, cameraSnap=true, rain;
 let accumulator=0, lastFrame=0, lastRender=0, renderBudget=0, average=16.7, fallback=false, slowFor=0, fastFor=0;
-let projectionLights, practiceSection=null, overheadReturn=null;
+let projectionLights, practiceSection=null, overheadReturn=null, crashPractice=null, turnPreview=null, turnFraming=0;
 const markerPosition=new T.Vector3();
 const guides=new T.Group();
 const guideLines=[];
@@ -117,6 +119,7 @@ function showPracticeOptions(select) {
 
 function resetDrive(section) {
   practiceSection=section??null;
+  crashPractice=null; turnPreview=null; turnFraming=0;
   drive=createDrive(spec(),level()); countdown=section?.time??level().time; finished=false; setIndicator(0);
   if(section) {
     Object.assign(drive,{x:section.x,z:section.z,angle:section.angle,gate:section.gate});
@@ -268,6 +271,15 @@ function renderLevelList() {
     const prize=document.createElement('em');
     prize.textContent=data.completed[index] ? 'Best  '+data.completed[index]+' coins'+(data.medals?.[index]?` · ${data.medals[index]}/3 goals`:'') : '+'+item.reward+' coins';
     button.append(name,detail,prize);
+    const record=data.records?.[index];
+    if(record) {
+      const records=document.createElement('span');
+      records.className='level-records';
+      const time=(seconds)=>`${formatTime(Math.floor(seconds))}.${Math.floor(seconds*10)%10}`;
+      const clean=record.clean===null?'No clean run yet':`Clean ${time(record.clean)}`;
+      records.textContent=`Best ${time(record.fastest)} · ${clean} · Best park ${record.accuracy.side} cm side / ${record.accuracy.length} cm length / ${record.accuracy.angle}°`;
+      button.append(records);
+    }
     button.onclick=()=>startLevel(index);
     if(!chapters.has(index)) return [button];
     const heading=document.createElement('h2');
@@ -359,6 +371,7 @@ function updateHud() {
   const lit=nearest<3 ? Math.min(7,Math.ceil((3.1-nearest)*2.4)) : 0;
   sensorBars.forEach((bar,i)=>bar.className=Math.abs(i-3)*2 < lit ? (nearest<.72?'danger':nearest<1.6?'near':'clear'):'');
   const check=parkingCheck(drive,level());
+  turnPreview=upcomingTurn(drive,level().course,level().wet);
   const state=check.toll?'toll':check.stop?'crossing':check.gate?'gate':check.pullUp?'pullUp':
     check.inside&&check.aligned?(check.stopped?'hold':'stop'):check.near?'align':'route';
   ui['bay-arrow'].style.setProperty('--bearing',`${check.heading-Math.PI/2}rad`);
@@ -376,7 +389,8 @@ function updateHud() {
     align:parkingManeuvers[level().maneuver].instruction,
     route:levelIndex===0&&drive.travel<2?'Use W or ↑ to move and Space to brake. Use A and D to steer.':parkingManeuvers[level().maneuver].instruction,
   }[state];
-  if(state==='gate') {
+  if(state==='gate'&&turnPreview) ui['bay-check'].textContent=`Brake · ${turnPreview.direction} turn ahead`;
+  if(state==='gate'&&level().bridgeTurns) {
     const exitTurn=level().bridgeTurns?.find(({bridge,exit})=>{
       const dx=drive.x-exit.x,dz=drive.z-exit.z;
       const along=dx*bridge.dx+dz*bridge.dz;
@@ -396,11 +410,13 @@ function updateHud() {
 }
 
 function showParkingAccuracy() {
-  const {centered,sideOffset,lengthOffset,alignment}=parkingCheck(drive,level());
+  const check=parkingCheck(drive,level());
+  const {sideOffset,lengthOffset,alignment}=check;
   const accuracy=ui['parking-accuracy'];
   accuracy.textContent=`Parking accuracy · ${Math.round(sideOffset*100)} cm sideways · ${Math.round(lengthOffset*100)} cm lengthwise · ${Math.round(alignment*180/Math.PI)}° off-angle`;
-  accuracy.hidden=false;
-  return centered;
+  drawParkingDiagram(ui['parking-diagram'],drive,level(),check,baySize);
+  ui['parking-review'].hidden=false;
+  return check;
 }
 
 function finish(won,drillResult) {
@@ -410,7 +426,10 @@ function finish(won,drillResult) {
   const collision=!won&&Boolean(drive.impact&&(contact||drillResult==='hit'||drive.damage>=100));
   ui['result-ui'].classList.toggle('collision-review',collision);
   ui['impact-marker'].hidden=true;
-  ui['parking-accuracy'].hidden=true;
+  ui['parking-review'].hidden=true;
+  ui['next-goal'].hidden=true;
+  crashPractice=collision&&!drill?practiceNearImpact(level(),drive):null;
+  ui['practice-crash'].hidden=!crashPractice;
   if(collision) ui['impact-marker'].lastElementChild.textContent=drive.impact.label;
   ui['result-title'].textContent=drill?(won?'Bridge turn cleared':drillResult==='hit'?'Bridge drill interrupted':'Time expired'):won?(practiceSection?'Practice complete':'Parked successfully'):contact?(contact==='cone'?'Cone hit':'Vehicle contact'):drive.damage>=100?'Vehicle disabled':'Time expired';
   ui['next-level'].hidden=!won||practiceSection;
@@ -429,7 +448,8 @@ function finish(won,drillResult) {
   } else if(won) {
     const points=level().reward+Math.floor(countdown*.22)+Math.round((100-drive.damage)*.28);
     const clean=drive.damage===0;
-    const centered=showParkingAccuracy();
+    const accuracy=showParkingAccuracy();
+    const {centered}=accuracy;
     const targetTime=goalTime();
     const onTime=level().time-countdown<=targetTime;
     const goals=Number(clean)+Number(centered)+Number(onTime);
@@ -437,7 +457,12 @@ function finish(won,drillResult) {
     data.completed[levelIndex]=Math.max(points,data.completed[levelIndex]??0);
     data.medals??={};
     data.medals[levelIndex]=Math.max(goals,data.medals[levelIndex]??0);
+    data.records??={};
+    data.records[levelIndex]=improveRecords(data.records[levelIndex],level().time-countdown,clean,accuracy);
     persist();
+    const nextGoal=!clean?'Finish a clean run':!centered?'Center the car in the bay':!onTime?`Finish in under ${formatTime(targetTime)}`:null;
+    ui['next-goal'].hidden=!nextGoal;
+    if(nextGoal) ui['next-goal'].textContent=`Next goal · ${nextGoal}`;
     ui['result-detail'].textContent=`+${points} coins · ${goals}/3 goals · ${clean?'Clean run earned':'Clean run missed'} · ${centered?'Centered finish earned':'Centered finish missed'} · ${onTime?'Time goal earned':`Time goal missed (${formatTime(targetTime)})`}`;
     audio.effect(540,.36,.067);
   } else if(contact) {
@@ -487,7 +512,7 @@ function updateBayMarker() {
 }
 
 function updateGuides() {
-  guides.visible=page==='drive' && cameraMode===3;
+  guides.visible=page==='drive'&&cameraMode===3&&!collisionReview();
   if (!guides.visible) return;
   let x=drive.x,z=drive.z,a=drive.angle;
   const track=spec().width*.44, tail=spec().length*.43;
@@ -518,8 +543,10 @@ function applyCamera(dt) {
   } else if(drive) {
     if(cameraMode===0) {
       const defaultAngle=-.27+orbit;
-      cameraPosition.set(Math.sin(defaultAngle)*8.2*zoom,3.05+(zoom-1)*1.13,-Math.cos(defaultAngle)*8.2*zoom);
-      cameraTarget.set(0,.70,2.81);
+      turnFraming=T.MathUtils.damp(turnFraming,active?(turnPreview?.amount??0):0,4,dt);
+      const distance=(8.2+1.65*turnFraming)*zoom;
+      cameraPosition.set(Math.sin(defaultAngle)*distance,3.05+(zoom-1)*1.13+turnFraming,-Math.cos(defaultAngle)*distance);
+      cameraTarget.set(0,.70,2.81+.5*turnFraming);
     } else if(cameraMode===1) {
       cameraPosition.set(-.347,spec().roof-.12,.01);
       cameraTarget.set(Math.sin(orbit)*5,.72,Math.cos(orbit)*7.0);
@@ -655,6 +682,9 @@ function restartDrive() {
 }
 ui.restart.onclick=restartDrive;
 ui.retry.onclick=()=>{resetDrive();toggleActive();};
+ui['practice-crash'].onclick=()=>{
+  if(crashPractice) {resetDrive(crashPractice);toggleActive();}
+};
 ui['retry-bridge'].onclick=()=>{
   if(level().bridgeTurns) {resetDrive(level().practice[0]);toggleActive();}
 };

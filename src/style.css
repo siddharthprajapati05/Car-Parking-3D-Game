@@ -222,3 +222,14 @@ kbd:last-of-type{margin-right:4px}
 #route-progress{margin-top:3px;color:#a6f6eb;letter-spacing:.04em}
 #view-name kbd{min-width:16px;height:16px;margin:0 2px 0 0}
 .result #parking-accuracy{margin-top:-5px;padding:9px 10px;border-left:2px solid var(--accent);background:#1a2c39;color:#d6e9f2;font-size:12px}
+
+.driving .mission{background:#111c27;border-color:#8db8cb66;width:min(435px,calc(100% - 118px))}
+.driving .mission .bay-route p{margin:0 0 3px;color:#f3faff;font-size:clamp(12px,1.28vw,17px);line-height:1.22;font-weight:750}
+.driving .mission .bay-route strong{display:block;color:#a8bfce;font-size:10px;line-height:1.2}
+.driving .telemetry .glass{background:#111c27}
+.level-option .level-records{grid-column:1/-1;color:#a8e3db;line-height:1.35;padding-top:3px}
+#parking-review{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:10px;margin:0 0 13px;background:#1a2c39;border:1px solid #a6cbde2e;border-radius:8px;padding:6px}
+#parking-diagram{display:block;width:100%;height:auto}
+.result #parking-accuracy{margin:0;padding:0;border:0;background:none}
+.result #next-goal{color:#9bf0e1;font-weight:700;margin-bottom:12px}
+@media(max-width:730px){.driving .mission{width:calc(100% - 102px)}}

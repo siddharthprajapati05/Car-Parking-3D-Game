@@ -30,14 +30,15 @@ export function parkingCheck(car, level) {
   const bayLength=level.bayLength??baySize.length;
   const width = Math.cos(alignment)*car.w/2 + Math.sin(alignment)*car.d/2;
   const length = Math.cos(alignment)*car.d/2 + Math.sin(alignment)*car.w/2;
-  const sideOffset = Math.abs(dot(side,offset)), lengthOffset = Math.abs(dot(front,offset));
+  const lateral=dot(side,offset), longitudinal=dot(front,offset);
+  const sideOffset=Math.abs(lateral), lengthOffset=Math.abs(longitudinal);
   // Match the painted outline, including the width of the paint.
   const inside = sideOffset+width <= bayWidth/2+.04 &&
     lengthOffset+length <= bayLength/2+.04;
   const correctFacing=Math.cos(car.angle-angle)*(level.pullUp||!level.course?1:-1)>0;
   const aligned=alignment<=Math.PI/8&&correctFacing;
   const stopped = Math.abs(car.speed) <= .32;
-  return {distance,heading,inside,aligned,stopped,gate,toll,stop,pullUp,alignment,sideOffset,lengthOffset,
+  return {distance,heading,inside,aligned,stopped,gate,toll,stop,pullUp,alignment,sideOffset,lengthOffset,lateral,longitudinal,
     centered:sideOffset<=.16&&lengthOffset<=.45&&alignment<=Math.PI/24,
     near:!gate&&sideOffset<bayWidth&&lengthOffset<bayLength*.8};
 }

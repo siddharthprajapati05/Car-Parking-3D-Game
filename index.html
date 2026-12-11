@@ -49,7 +49,7 @@
         <div class="mission-top"><span class="mission-icon">P</span><div><div class="eyebrow">PARKING OBJECTIVE</div><h2>Find your bay</h2></div></div>
         <div class="bay-route">
           <span class="bay-arrow" id="bay-arrow" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
-          <div><strong id="bay-distance">Target bay</strong><p id="bay-check">Follow the arrow to the marked bay</p></div>
+          <div><p id="bay-check">Follow the arrow to the marked bay</p><strong id="bay-distance">Target bay</strong></div>
         </div>
         <progress id="parking-hold" class="parking-hold" max="1" value="0" aria-label="Parking check progress" hidden></progress>
         <div class="mission-reward"><svg><use href="#i-coin"/></svg><b id="reward">+120</b> <span>base reward</span></div>
@@ -98,7 +98,7 @@
     </section>
     <section id="result-ui" class="overlay" hidden>
       <div id="impact-marker" class="bay-marker impact-marker" aria-hidden="true" hidden><b><svg><use href="#i-cross"/></svg></b><span></span></div>
-      <div class="overlay-card result" aria-labelledby="result-title"><h1 id="result-title"></h1><p id="result-detail"></p><p id="parking-accuracy" hidden></p><div class="result-actions"><select id="practice-section" class="subtle" aria-label="Practice a section" hidden></select><button id="retry-bridge" class="subtle" hidden>Practice bridge exit</button><button id="retry" class="primary">Retry</button><button id="next-level" class="primary">Next location <svg><use href="#i-arrow"/></svg></button></div></div>
+      <div class="overlay-card result" aria-labelledby="result-title"><h1 id="result-title"></h1><p id="result-detail"></p><div id="parking-review" hidden><canvas id="parking-diagram" width="128" height="172" role="img" aria-label="Top-down view of your car in the parking bay"></canvas><p id="parking-accuracy"></p></div><p id="next-goal" hidden></p><div class="result-actions"><select id="practice-section" class="subtle" aria-label="Practice a section" hidden></select><button id="practice-crash" class="subtle" hidden>Practice before crash</button><button id="retry-bridge" class="subtle" hidden>Practice bridge exit</button><button id="retry" class="primary">Retry</button><button id="next-level" class="primary">Next location <svg><use href="#i-arrow"/></svg></button></div></div>
     </section>
     <div class="loading" id="loading" role="status"><span></span><p>Preparing the simulator</p></div>
   </section>
