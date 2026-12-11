@@ -3,15 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f3ed">
+  <meta name="theme-color" content="#10151c">
   <meta name="description" content="A realistic browser parking simulator with five environments, precision driving and a customizable garage.">
   <title>Parking Panic — Precision Parking Simulator</title>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <symbol id="i-drive" viewBox="0 0 24 24"><path d="m5 3 3 18M19 3l-3 18M12 4v3m0 3v3m0 3v3"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 10 7-10 7z"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m4 9 6 2m4 0 6-2m-8 5v7"/></symbol>
   <symbol id="i-garage" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M6 21v-9h12v9M6 16h12M6 19h12"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
   <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m12 7 4 5-4 5-4-5z"/></symbol>
@@ -30,7 +28,7 @@
 <header class="topbar">
   <a class="brand" href="./" aria-label="Parking Panic home"><span class="brand-icon">P</span><span>PARKING <b>PANIC</b><small>PRECISION PARKING SIMULATOR</small></span></a>
   <nav class="nav" aria-label="Main navigation">
-    <button aria-current="page" data-page="drive"><svg><use href="#i-drive"/></svg> DRIVE</button>
+    <button aria-current="page" data-page="drive"><svg><use href="#i-wheel"/></svg> DRIVE</button>
     <button data-page="garage"><svg><use href="#i-garage"/></svg> GARAGE</button>
     <button data-page="levels"><svg><use href="#i-map"/></svg> LEVELS</button>
   </nav>
@@ -42,13 +40,13 @@
     <div id="render" aria-hidden="true"></div>
     <div class="vignette"></div>
     <div id="drive-ui">
-      <section class="drive-panel glass" aria-label="Level and parking objective">
       <div class="scene-heading">
         <div class="tag"><i></i> <span id="scene-tag">PRECISION PARKING</span></div>
         <h1 id="location">Metro Garage</h1>
         <div class="location"><svg><use href="#i-pin"/></svg><span id="location-detail">Training deck</span></div>
       </div>
-      <div class="mission">
+      <aside class="mission glass">
+        <div class="mission-top"><span class="mission-icon">P</span><div><div class="eyebrow">PARKING OBJECTIVE</div><h2>Find your bay</h2></div></div>
         <div class="bay-route">
           <span class="bay-arrow" id="bay-arrow" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
           <div><strong id="bay-distance">Target bay</strong><p id="bay-check">Follow the arrow to the marked bay</p></div>
@@ -56,21 +54,20 @@
         <progress id="parking-hold" class="parking-hold" max="1" value="0" aria-label="Parking check progress" hidden></progress>
         <div class="mission-reward"><svg><use href="#i-coin"/></svg><b id="reward">+120</b> <span>base reward</span></div>
         <p id="run-goals" class="run-goals"></p>
+        <button class="primary" id="start"><span>Start driving</span><svg><use href="#i-arrow"/></svg></button>
         <select id="start-practice" class="subtle" aria-label="Practice a section" hidden></select>
-      </div>
-      </section>
+      </aside>
       <div id="bay-marker" class="bay-marker" aria-hidden="true" hidden><b>P</b><span>TARGET BAY</span></div>
       <div class="view-controls">
-        <button id="start" class="glass icon-button session-toggle" title="Start driving" aria-label="Start driving"><span class="sr-only">Start driving</span><svg><use href="#i-play"/></svg></button>
         <button id="camera" class="glass icon-button" title="Change camera (C)" aria-label="Change camera"><svg><use href="#i-camera"/></svg></button>
         <button id="headlights" class="glass icon-button" aria-label="Toggle headlights" title="Headlights (L)"><svg><use href="#i-headlight"/></svg></button>
         <button id="left-signal" class="glass icon-button turn-left" title="Left indicator (Q)" aria-label="Left indicator" aria-pressed="false"><svg><use href="#i-arrow"/></svg></button>
         <button id="right-signal" class="glass icon-button" title="Right indicator (E)" aria-label="Right indicator" aria-pressed="false"><svg><use href="#i-arrow"/></svg></button>
         <button id="restart" class="glass icon-button" aria-label="Restart level" title="Restart level"><svg><use href="#i-reset"/></svg></button>
       </div>
-      <div id="view-name" class="view-name glass"><svg><use href="#i-camera"/></svg><span>CHASE CAM</span></div>
+      <div id="view-name" class="view-name glass"><svg><use href="#i-camera"/></svg><kbd title="Toggle overhead camera">V</kbd><span>CHASE CAM</span></div>
       <div class="telemetry">
-        <div class="stat glass"><svg><use href="#i-clock"/></svg><div><span>TIME LEFT</span><strong id="timer">03:00</strong></div></div>
+        <div class="stat glass"><svg><use href="#i-clock"/></svg><div><span>TIME LEFT</span><strong id="timer">03:00</strong><span id="route-progress" hidden></span></div></div>
         <div class="cluster glass">
           <div class="gauge" id="gauge"><span id="speed">00</span><small>KM/H</small></div>
           <div class="cluster-side"><div id="gear" class="gears" aria-label="Transmission" title="Select gear with keys 1–4"><span data-gear="P">P</span><span data-gear="R">R</span><span data-gear="N">N</span><span data-gear="D" class="selected">D</span></div>
@@ -97,10 +94,11 @@
       <div class="view-name glass">DRAG TO ROTATE · SCROLL TO ZOOM</div>
     </section>
     <section id="levels-ui" class="overlay" hidden>
-      <div class="overlay-card"><div class="tag"><i></i> <span id="level-count">ALL LEVELS UNLOCKED</span></div><h1>Select a location</h1><div id="level-list"></div></div>
+      <div class="overlay-card"><div class="tag"><i></i> <span id="level-count">ALL LEVELS UNLOCKED</span></div><div class="level-heading"><h1>Select a location</h1><button id="continue-level" class="primary">Continue</button></div><div id="level-list"></div></div>
     </section>
     <section id="result-ui" class="overlay" hidden>
-      <div class="overlay-card result"><div class="tag"><i></i> SESSION REPORT</div><h1 id="result-title"></h1><p id="result-detail"></p><div class="result-actions"><select id="practice-section" class="subtle" aria-label="Practice a section" hidden></select><button id="retry" class="subtle">Retry</button><button id="next-level" class="primary">Next location <svg><use href="#i-arrow"/></svg></button></div></div>
+      <div id="impact-marker" class="bay-marker impact-marker" aria-hidden="true" hidden><b><svg><use href="#i-cross"/></svg></b><span></span></div>
+      <div class="overlay-card result" aria-labelledby="result-title"><h1 id="result-title"></h1><p id="result-detail"></p><p id="parking-accuracy" hidden></p><div class="result-actions"><select id="practice-section" class="subtle" aria-label="Practice a section" hidden></select><button id="retry-bridge" class="subtle" hidden>Practice bridge exit</button><button id="retry" class="primary">Retry</button><button id="next-level" class="primary">Next location <svg><use href="#i-arrow"/></svg></button></div></div>
     </section>
     <div class="loading" id="loading" role="status"><span></span><p>Preparing the simulator</p></div>
   </section>

@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import { cars, paintColors, glowColors } from './cars.js';
+import { makeDriver } from './driver.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const models = new Map(), trafficModels = new Map();
@@ -48,7 +49,7 @@ const glowGeometry=new T.PlaneGeometry(3.4,5.7);
 const shadowGeometry=new T.PlaneGeometry(2.5,5.1);
 const shadowMaterial=new T.MeshBasicMaterial({map:glowMap,color:0x070b10,transparent:true,opacity:.89,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 
-export async function makeVehicle(index) {
+export async function makeVehicle(index,{occupied=false}={}) {
   const source=await model(index);
   const root=source.clone(true), materials={};
   root.traverse((mesh)=>{
@@ -68,12 +69,15 @@ export async function makeVehicle(index) {
     mesh.castShadow=original.name!=='Glass';
   });
   const body=root.getObjectByName('SprungBody');
+  const steering=root.getObjectByName('SteeringWheel');
+  const driver=occupied&&steering?makeDriver(cars[index],steering):null;
+  if(driver) body.add(driver.root);
   const wheels=['FL','FR','RL','RR'].map((key)=>root.getObjectByName(`Wheel_${key}`));
   const glow=new T.Mesh(glowGeometry,new T.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   glow.rotation.x=-Math.PI/2; glow.position.y=.025; root.add(glow);
   const contact = new T.Mesh(shadowGeometry,shadowMaterial);
   contact.position.y=.006; contact.rotation.x=-Math.PI/2; contact.scale.y=cars[index].length/4.47; root.add(contact);
-  return {root,body,wheels,materials,glow,steering:root.getObjectByName('SteeringWheel'),index};
+  return {root,body,wheels,materials,glow,steering,driver,index};
 }
 
 export function customize(vehicle, kit={}) {
@@ -110,11 +114,12 @@ export function placeOnRoad(root,level,x,z,angle) {
 }
 
 export function poseVehicle(vehicle,driving,options) {
-  const {root,body,wheels,materials,steering}=vehicle;
+  const {root,body,wheels,materials,steering,driver}=vehicle;
   placeOnRoad(root,options.level,driving.x,driving.z,driving.angle);
   body.position.y=driving.bump;
   body.rotation.set(driving.pitch,0,driving.roll);
   if(steering) steering.rotation.z=-driving.steer*2.5;
+  driver?.pose(driving.steer,options.cockpit);
   const spec=cars[vehicle.index];
   wheels.forEach((wheel,i)=>{
     wheel.rotation.y=wheelSteering(spec,driving.steer,i);
@@ -133,6 +138,7 @@ export function removeVehicle(vehicle) {
   vehicle.root.removeFromParent();
   Object.values(vehicle.materials).forEach((material)=>material.dispose());
   vehicle.glow.material.dispose();
+  vehicle.driver?.dispose();
 }
 
 export async function makeTraffic(index) {

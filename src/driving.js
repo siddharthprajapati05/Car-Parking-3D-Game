@@ -6,6 +6,12 @@ const axes = (angle) => [[Math.cos(angle), -Math.sin(angle)], [Math.sin(angle), 
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1];
 export const parkingHold = 1.15;
 
+export function practiceDrillResult(car,section) {
+  if(section?.finishGate===undefined) return null;
+  if(car.damage>0||car.contact) return 'hit';
+  return car.gate>section.finishGate?'clear':null;
+}
+
 export function parkingCheck(car, level) {
   const [x,z,angle] = level.bay;
   const [side,front] = axes(angle);
@@ -31,7 +37,7 @@ export function parkingCheck(car, level) {
   const correctFacing=Math.cos(car.angle-angle)*(level.pullUp||!level.course?1:-1)>0;
   const aligned=alignment<=Math.PI/8&&correctFacing;
   const stopped = Math.abs(car.speed) <= .32;
-  return {distance,heading,inside,aligned,stopped,gate,toll,stop,pullUp,
+  return {distance,heading,inside,aligned,stopped,gate,toll,stop,pullUp,alignment,sideOffset,lengthOffset,
     centered:sideOffset<=.16&&lengthOffset<=.45&&alignment<=Math.PI/24,
     near:!gate&&sideOffset<bayWidth&&lengthOffset<bayLength*.8};
 }
@@ -88,7 +94,7 @@ export function createDrive(spec, level) {
   return { x:level.start[0], z:level.start[1], angle:level.start[2]+Math.PI, w:spec.width,
     d:spec.length, footprint:spec.footprint, wheelTravel:spec.track?[0,0,0,0]:undefined, speed:0, steer:0, gear:'D', shift:null, damage:0, pitch:0, roll:0,
     travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0,
-    tollHold:0, stopHold:0, staged:false, conesHit:new Set() };
+    tollHold:0, stopHold:0, staged:false, railImpact:null, railNotice:0, impact:null };
 }
 
 export function driveStep(car, spec, input, world, level, dt) {
@@ -145,23 +151,30 @@ export function driveStep(car, spec, input, world, level, dt) {
     }
   }
   car.hit=0; car.cooldown=Math.max(0,car.cooldown-dt);
+  car.railNotice=Math.max(0,car.railNotice-dt);
   const vehicleContact=world.obstacles.find((item)=>item.vehicle&&overlaps(next,item));
-  const contact=vehicleContact??world.obstacles.find((item)=>item.cone&&!car.conesHit.has(item)&&overlaps(next,item));
-  if(contact&&(contact.vehicle||!level.forgiving)) {
+  const contact=vehicleContact??world.obstacles.find((item)=>item.cone&&overlaps(next,item));
+  if(contact) {
     car.contact=contact.cone?'cone':'vehicle';
+    car.impact={x:contact.x,z:contact.z,label:contact.cone?'Cone':'Vehicle'};
     car.hit=Math.max(.5,Math.abs(car.speed));
     car.speed=0;
     car.hold=0;
     return false;
   }
-  if(contact?.cone) {
-    car.conesHit.add(contact);
-    car.damage=Math.min(99,car.damage+5);
-    car.hit=.5;
-  }
-  if (world.obstacles.some((item)=>!item.vehicle&&!item.cone&&overlaps(next,item))) {
+  const barrier=world.obstacles.find((item)=>!item.vehicle&&!item.cone&&overlaps(next,item));
+  if (barrier) {
     if (car.cooldown===0 && Math.abs(car.speed)>.28) {
       car.hit=Math.abs(car.speed);
+      car.impact={x:barrier.rail?car.x:barrier.x,z:barrier.rail?car.z:barrier.z,label:barrier.rail?'Bridge rail':'Barrier'};
+      if(barrier.rail) {
+        const dx=Math.sin(barrier.angle),dz=Math.cos(barrier.angle);
+        const along=clamp((car.x-barrier.x)*dx+(car.z-barrier.z)*dz,-barrier.d/2,barrier.d/2);
+        car.impact.x=barrier.x+along*dx;
+        car.impact.z=barrier.z+along*dz;
+      }
+      car.railImpact=barrier.rail?{...barrier.rail,speed:Math.round(car.hit*3.6)}:null;
+      car.railNotice=car.railImpact?4:0;
       car.damage=clamp(car.damage+Math.min(32,(1+car.hit*2.5)*spec.mass/1450),0,100);
       car.cooldown=.40;
     }

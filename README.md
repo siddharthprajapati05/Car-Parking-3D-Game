@@ -4,7 +4,7 @@ Parking Panic is a 3D browser game where you maneuver through driving courses an
 
 ## Gameplay and advanced courses
 
-All 30 levels are available from the **Levels** menu. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. In levels 1–8, cone touches add damage. In later precision courses, a cone touch ends the run.
+All 30 levels are available from the **Levels** menu. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. Hitting a cone ends the run.
 
 A completed run can earn three goals for a clean run, a centered finish, and beating the displayed target time. Longer levels offer sectional practice from the mission panel or the session report. Practice runs do not award coins or goals.
 
@@ -75,6 +75,9 @@ Open the local URL shown in the terminal.
 | Reverse | S or ↓ |
 | Steer | A / D or ← / → |
 | Brake | Space |
+| Select Park, Reverse, Neutral, or Drive | 1, 2, 3, or 4 |
 | Change camera | C |
+| Toggle overhead camera | V |
+| Pause | Esc |
 | Toggle headlights | L |
 | Left / right indicators | Q / E |

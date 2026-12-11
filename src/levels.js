@@ -249,7 +249,7 @@ function advancedBridges(level) {
 
 for(const [index,level] of levels.entries()) {
   const [theme,landmark,maneuver,accent,time]=levelDesigns[index];
-  Object.assign(level,{theme,landmark,maneuver,accent,time,forgiving:index<8});
+  Object.assign(level,{theme,landmark,maneuver,accent,time});
   if(index===24) level.grade=[[-22,-2.5],[-13,-2.5],[-3,-1.8],[6,-.9],[17,0],[22,0]];
   if(index===17) Object.assign(level,{sky:0x344559,sun:0xb2ceff});
   if(index===27) Object.assign(level,{sky:0x3e5266,sun:0xaeccdf});
@@ -281,6 +281,22 @@ for(const [index,level] of levels.entries()) {
       const end=level.course.samples.at(-1);
       level.practice.push({gate:level.gates.length,x:end.x,z:end.z,angle:Math.atan2(end.dx,end.dz),label:'Practice the reverse bay'});
     }
+  }
+  if(index===6) {
+    const {samples}=level.course;
+    level.bridgeTurns=level.bridges.map((bridge)=>{
+      const exitX=bridge.x+bridge.dx*bridge.length,exitZ=bridge.z+bridge.dz*bridge.length;
+      const exit=samples.reduce((closest,point)=>Math.hypot(point.x-exitX,point.z-exitZ)<
+        Math.hypot(closest.x-exitX,closest.z-exitZ)?point:closest);
+      const turn=samples.find((point)=>point.distance>=exit.distance+5);
+      return {bridge,exit,side:Math.sign(turn.dx*bridge.dz-turn.dz*bridge.dx)};
+    });
+    const {exit}=level.bridgeTurns[0];
+    const start=samples.find((point)=>point.distance>=exit.distance-1.9);
+    const gate=level.gates.findIndex(([x,z])=>samples.some((point)=>point.x===x&&point.z===z&&point.distance>start.distance));
+    const finishGate=level.gates.findIndex(([x,z])=>samples.some((point)=>point.x===x&&point.z===z&&point.distance>=exit.distance+10));
+    level.practice.unshift({gate,finishGate,time:30,x:start.x,z:start.z,
+      angle:Math.atan2(start.dx,start.dz),label:'Opening bridge drill'});
   }
 }
 

@@ -27,7 +27,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;strok
 #render canvas{display:block;width:100%;height:100%;touch-action:none}
 .vignette{pointer-events:none;background:linear-gradient(90deg,#0a111ab0,transparent 40%),linear-gradient(0deg,#0a111aca,transparent 29%,transparent 73%,#0a111a51)}
 #drive-ui,#garage-ui{pointer-events:none}
-#drive-ui button,#garage-ui button,#garage-ui select{pointer-events:auto}
+#drive-ui button,#drive-ui select,#garage-ui button,#garage-ui select{pointer-events:auto}
 .scene-heading{position:absolute;top:31px;left:32px;text-shadow:0 2px 15px #0b121a}
 .tag{display:flex;align-items:center;gap:8px;color:#a6f6eb;font-size:10px;letter-spacing:.20em;font-weight:760}
 .tag i{display:block;width:7px;height:7px;background:var(--accent);border-radius:50%;box-shadow:0 0 11px #5dffebc9}
@@ -185,127 +185,40 @@ kbd:last-of-type{margin-right:4px}
   .showroom-views{top:auto;bottom:7px}
 }
 
-/* Light shell and compact keyboard-driving HUD. */
-:root {
-  color-scheme:light;
-  color:#272523;
-  background:#f2efe8;
-  --accent:#b72e22;
-  --ink:#272523;
-  --muted:#635d56;
-  --border:#d9d2c5;
-  --paper:#fffdf7;
-  --light-border:#ddd5c8;
-  --hud-shadow:0 5px 18px #26201627,0 1px 3px #26201616;
+/* Keep live instructions in view without covering the course. */
+.driving #drive-ui .scene-heading{display:none}
+.driving .mission{
+  top:18px;left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;
+  align-items:center;width:min(390px,calc(100% - 118px));padding:9px 11px;
 }
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.topbar {
-  height:64px;
-  padding-inline:clamp(12px,2.6vw,38px);
-  background:var(--paper);
-  border-bottom:1px solid var(--light-border);
+.driving .mission-top,.driving .mission-reward{display:none}
+.driving .mission .bay-route{margin:0}
+.driving .mission .parking-hold{grid-column:1/-1;grid-row:2;margin:0}
+.driving .mission #start{grid-column:2;grid-row:1;width:auto;min-height:29px;padding:0 8px;font-size:10px}
+.driving .mission #start svg{display:none}
+#result-ui.collision-review{
+  align-items:end;padding-bottom:clamp(12px,3vh,28px);
+  background:linear-gradient(0deg,#09121bd9,transparent 46%);
 }
-.brand{color:var(--ink)}
-.brand-icon{background:#af2b20;color:#fff8ed;border-radius:9px;box-shadow:none}
-.brand small{color:#6d655b}
-.nav button{color:#5e5750;border-radius:100px}
-.nav button[aria-current]{color:#98251c;background:#f6e7e0;border-color:#eac9be}
-.balance{background:#fff9ed;border-color:#e8dbc2;color:#453422;border-radius:100px}
-.balance span,.balance svg{color:#815418}
-#main{width:min(100%,1800px);padding:10px clamp(6px,1.35vw,22px) 0}
-#viewport{height:calc(100dvh - 119px);max-height:none;border:1px solid #c6b9a4;border-radius:12px;background:#ded8ca}
-.vignette{background:linear-gradient(0deg,#2420192d,transparent 24%,transparent 82%,#27201b21)}
-.glass,.overlay-card{background:#fffdf7f5;border-color:#d8cfbf;box-shadow:var(--hud-shadow)}
-#drive-ui select{pointer-events:auto}
-.drive-panel{position:absolute;top:18px;left:18px;width:min(286px,calc(100% - 92px));border-radius:12px;border-top:3px solid #b72e22;padding:13px 15px;color:var(--ink)}
-#drive-ui .scene-heading{position:static;text-shadow:none}
-#drive-ui .scene-heading h1{font-size:clamp(21px,2.35vw,34px);letter-spacing:-.055em;margin:6px 0}
-.tag,.location svg{color:#a52a20}
-.tag i{box-shadow:none}
-.location,.eyebrow,.mission p{color:#686158}
-#drive-ui .mission{position:static;width:auto;padding:0}
-.bay-route{border-top:1px solid #dfd7cb;padding-top:9px;margin-top:9px}
-.bay-arrow{color:#9b271e;background:#f3e5da}
-.mission .bay-route p{font-size:11px}
-.mission-reward{display:none}
-.mission .run-goals{font-size:10px;margin:8px 0 0}
-.parking-hold{background:#eadcd3}
-.parking-hold::-webkit-progress-bar{background:#eadcd3}
-.view-controls{top:18px;right:18px;gap:6px}
-#drive-ui .view-controls .icon-button{width:40px;height:38px;background:#282726e8;color:#fffaf1;border:1px solid #4d4640;border-radius:9px;box-shadow:0 2px 5px #28242138}
-#drive-ui .view-controls .icon-button:hover,#drive-ui .view-controls .icon-button[aria-pressed=true]{background:#43332e;border-color:#f1ac8f;color:#ffd9c7}
-#drive-ui #start{background:#a92a20;border-color:#e18571}
-#drive-ui #start svg{stroke-width:2.4}
-#drive-ui .view-name{right:18px;bottom:18px;background:#282726e8;border-color:#5c5348;color:#fff9ec}
-#drive-ui .view-name svg{color:#f3bca6}
-.telemetry{bottom:18px;gap:6px;color:var(--ink)}
-.stat{min-width:100px;min-height:49px;border-radius:9px}
-.stat svg{color:#9e2a20}
-.stat span,.sensor span{color:#6e655c}
-.cluster{border-radius:12px;gap:10px;padding:5px 10px 5px 6px;min-height:62px}
-.gauge{width:61px;height:61px;background:conic-gradient(from 222deg,#be3325 var(--speed),#e7d4c5 var(--speed) 275deg,transparent 275deg)}
-.gauge:before{background:#fffaf0}
-.gauge span{font-size:30px}
-.gauge small{color:#62584d}
-.gears{margin-bottom:6px}
-.gears span{background:#f1e9dc;border-color:#e5dbcc;color:#665d50}
-.gears .selected{background:#a92a20;color:#fffaf0;border-color:#a92a20}
-.sensor i{background:#d8cbbd}
-.sensor .clear{background:#4f7955}
-.sensor .near{background:#c47c21}
-.sensor .danger{background:#be392c}
-.damage progress,.damage progress::-webkit-progress-bar{background:#e9ddce}
-.damage progress::-webkit-progress-value{background:#bd3527}
-.damage progress::-moz-progress-bar{background:#bd3527}
-.bay-marker{color:#fff9ed;text-shadow:none}
-.bay-marker b,.bay-marker span{background:#292723eb;border-color:#fff2dc;box-shadow:none}
-.bay-marker b{border-top-color:#df7a5d}
-.bay-marker:after{border-top-color:#292723}
-.footer{min-height:43px}
-.key-guide,.footer-actions{color:#5e564c;gap:11px}
-kbd{background:#fffdf7;color:#3f3b35;border-color:#d9d1c4}
-.footer-actions .icon-button,.quality{background:var(--paper);color:#53463e;border-color:#ded4c5}
-.quality select{color:#4a4138}
-.primary{background:#ad2b20;color:#fffaf0;border-color:#ad2b20}
-.primary:hover{background:#92251c}
-.overlay{background:#29231d65}
-.overlay-card{color:var(--ink)}
-.level-option{background:#faf5ea;color:#332b24;border-color:#e2d5c3}
-.level-option span,.result p{color:#60554a}
-.level-option em{color:#85501b}
-.level-option[aria-current=true]{border-color:#b72e22;background:#f6e5de}
-.subtle{background:#f4ede0;border-color:#ded0bc;color:#382d26}
-#garage-ui .garage-info,#garage-ui .customize{background:#fffdf7f5;border-color:#ddd5c8;color:var(--ink)}
-.vehicle-specs{border-color:#e3d9cb}
-.vehicle-specs dt,.vehicle-specs dd,.swatch-row>span{color:#5c4f45}
-#car-picker,.car-switch button{background:#f4ede3;color:#443a32;border-color:#d9cdbf}
-.showroom-views button{color:#5e5147}
-.showroom-views button[aria-pressed=true]{background:#f4e2d8;border-color:#d9ab99;color:#98251c}
-.loading{background:#f7f2e5f5;color:#4f3c2f}
-.loading span{border-color:#d8ccba;border-top-color:#b72e22}
-@media(max-width:760px){
-  .topbar{height:48px}
-  #main{padding-top:4px}
-  #viewport{height:calc(100dvh - 96px);border-radius:8px}
-  .drive-panel{top:9px;left:9px;padding:8px 10px;width:min(224px,calc(100% - 65px))}
-  #drive-ui .scene-heading h1{margin:4px 0}
-  .view-controls{right:9px;top:9px;gap:4px}
-  #drive-ui .view-controls .icon-button{width:34px;height:32px}
-  #drive-ui .view-name{right:9px;bottom:87px}
-  .telemetry{bottom:7px;gap:4px}
-  .stat{min-width:67px;min-height:42px}
-  .cluster{padding:4px 6px;min-height:54px}
-  .gauge{width:47px;height:47px}
-  .gauge span{font-size:23px}
-  .footer{min-height:39px}
+.collision-review .result{padding:16px 19px}
+.collision-review .result h1{font-size:clamp(25px,4.5vw,34px);margin:0 0 7px}
+.collision-review .result p{margin-bottom:12px;font-size:13px}
+#viewport:has(.collision-review:not([hidden])) #drive-ui{visibility:hidden}
+.impact-marker{color:#fff0ec}
+.impact-marker b{border-color:#ffb0a3;background:#a9332dea;box-shadow:0 0 15px #f76e5370}
+.impact-marker span{background:#391a1af5;text-transform:uppercase}
+.impact-marker:after{border-top-color:#ffb0a3}
+@media(max-width:730px){
+  .driving .mission{top:9px;width:calc(100% - 102px);gap:4px 6px;padding:6px 7px}
+  .driving .mission #start{min-height:23px;font-size:9px;padding-inline:5px}
 }
-@media(max-height:520px) and (orientation:landscape){
-  .topbar{height:42px}
-  #main{padding-top:4px}
-  #viewport{height:calc(100dvh - 79px)}
-  .drive-panel{top:7px;left:7px;width:205px;padding:6px 8px}
-  #drive-ui .scene-heading h1{font-size:20px}
-  #drive-ui .view-controls .icon-button{width:34px;height:30px}
-  .telemetry{bottom:6px}
-  .footer{min-height:30px}
-}
+
+.level-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.level-heading h1{margin:6px 0}
+.level-heading .primary{min-height:33px}
+.level-chapter{grid-column:1/-1;font-size:13px;color:#c9dce8;letter-spacing:.06em;padding-top:11px}
+.level-chapter:first-child{padding-top:0}
+#route-progress{margin-top:3px;color:#a6f6eb;letter-spacing:.04em}
+#view-name kbd{min-width:16px;height:16px;margin:0 2px 0 0}
+.result #parking-accuracy{margin-top:-5px;padding:9px 10px;border-left:2px solid var(--accent);background:#1a2c39;color:#d6e9f2;font-size:12px}
