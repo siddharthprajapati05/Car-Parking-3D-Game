@@ -1,7 +1,7 @@
 import { conePosition } from './course-path.js';
 import { trafficCarIds } from './cars.js';
 import * as T from 'three';
-import { baySize, surfaceHeight, surfaceSlope, roadHeight, roadSlope, tollArmOffset, tollWait } from './levels.js';
+import { baySize, lotHalfDepth, surfaceHeight, surfaceSlope, roadHeight, roadSlope, tollArmOffset, tollWait } from './levels.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function studioReflection(renderer) {
@@ -75,7 +75,7 @@ function bridgeDeck(root,level,bridge,obstacles,shadows,asphalt) {
   const deck=mat(0x535960,.79,.08,{map:asphalt});
   const steel=mat(0x465460,.48,.42);
   const concrete=mat(0x747980,.75);
-  const stripe=mat(0xd5ac52,.72);
+  const stripe=mat(level.accent,.72);
   const pitchAt=(px,pz)=>-Math.atan(roadSlope(level,px,pz,dx,dz,.25));
   const at=(along,side)=>[x+dx*along+dz*side,z+dz*along-dx*side];
   const geometry=new T.PlaneGeometry(width,length,4,Math.ceil(length/.20));
@@ -131,8 +131,8 @@ function speedBreakers(root,level,yellow,black) {
       const height=roadHeight(level,x,z);
       const pitch=-Math.atan(roadSlope(level,x,z,sine,cosine,.25));
       const roll=Math.atan(roadSlope(level,x,z,cosine,-sine,.25));
-      const base=box(group,black,x,height+.027,z,tile+.005,.052,bump.d);
-      const cap=box(group,i%2?black:yellow,x,height+.066,z,tile+.005,.046,bump.d*.65);
+      const base=box(group,black,x,height+bump.height*.28,z,tile+.005,bump.height*.54,bump.d);
+      const cap=box(group,i%2?black:yellow,x,height+bump.height*.74,z,tile+.005,bump.height*.52,bump.d*.65);
       base.rotation.set(pitch,bump.angle,roll,'YXZ');
       cap.rotation.copy(base.rotation);
     }
@@ -156,6 +156,134 @@ function sign(root, label, sub, x,y,z, angle = 0, width = 3.6) {
   const mesh=new T.Mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
   mesh.position.set(x,y,z); mesh.rotation.y=angle; root.add(mesh);
   return mesh;
+}
+
+function courseLandmarks(root,level,obstacle,accent,concrete,trim,glazing) {
+  const theme=level.theme;
+  const [sx,,heading]=level.start;
+  const [bx,bz]=level.bay;
+  const approach=heading+Math.PI;
+  const group=new T.Group();
+  root.add(group);
+  group.userData.onRoad=true;
+  const halfDepth=level.halfDepth??lotHalfDepth;
+  const backdropZ=(halfDepth+1.2)*(Math.cos(approach)>0?1:-1);
+  const facing=backdropZ>0?Math.PI:0;
+  const base=surfaceHeight(level,backdropZ);
+  const dark=mat(0x273542,.76);
+  const light=mat(level.accent,.44,.08,{emissive:level.accent,emissiveIntensity:.65});
+  const localBox=(material,x,y,w,h,d=1,z=backdropZ)=>box(group,material,x,base+y,z,w,h,d);
+  const billboard=(label,sub,x,y,width)=>sign(group,label,sub,x,base+y,backdropZ-Math.sign(backdropZ)*.88,facing,width);
+  billboard(level.landmark.toUpperCase(),level.name.toUpperCase(),sx,3.15,4.6);
+
+  if(theme==='roof') {
+    for(let i=0;i<12;i++) {
+      const x=(i-5.5)*5.7,h=4+(i*7)%15;
+      localBox(dark,x,h/2,4.6,h,4.1,backdropZ*1.42);
+      for(let y=1.3;y<h;y+=2) localBox(light,x,y,3.5,.15,.05,backdropZ*1.42-Math.sign(backdropZ)*2.07);
+    }
+    for(const x of [-13,13]) localBox(accent,x,.75,1.7,.25,3.1);
+  } else if(theme==='market'||theme==='plaza') {
+    for(const x of [-12,-6,0,6,12]) {
+      localBox(glazing,x,1.37,4.8,2.65,.28);
+      for(let stripe=0;stripe<8;stripe++) localBox(stripe%2?accent:concrete,x+(stripe-3.5)*.65,2.75,.65,.24,1.7);
+      localBox(trim,x,.25,4.95,.25,.54);
+    }
+    if(theme==='plaza') localBox(concrete,0,1.75,2.2,3.5,2.2,backdropZ*1.14);
+  } else if(theme==='ferry'||theme==='canal'||theme==='containers') {
+    const water=mat(0x234758,.34,.44);
+    localBox(water,0,-.01,62,.08,10,backdropZ*1.24);
+    if(theme==='ferry') {
+      localBox(dark,1,.42,19,.82,3.9,backdropZ*1.26);
+      localBox(concrete,1,1.20,17,1.24,3.1,backdropZ*1.26);
+      localBox(accent,1,1.81,14,.28,2.55,backdropZ*1.26);
+      for(let i=-5;i<=5;i++) localBox(glazing,1+i*1.2,1.43,.74,.38,.05,backdropZ*1.26-Math.sign(backdropZ)*1.57);
+    } else if(theme==='containers') {
+      for(const x of [-13,-6,1,8,15]) for(let tier=0;tier<(x===1?1:2);tier++) {
+        const z=backdropZ*1.07,y=1.12+tier*2.26;
+        localBox(tier?dark:accent,x,y,6.65,2.20,2.08,z);
+        for(let i=-6;i<=6;i++) localBox(trim,x+i*.49,y,.05,1.98,.06,z-Math.sign(z)*1.05);
+      }
+      for(const x of [-12,12]) {
+        localBox(trim,x,3.25,.23,6.5,.23);
+        localBox(light,x,6.49,1.75,.23,.55);
+      }
+    } else {
+      for(const x of [-12,-6,0,6,12]) {
+        localBox(concrete,x,.57,.34,1.16,.43);
+        localBox(light,x,1.18,.23,.17,.30);
+      }
+    }
+  } else if(theme==='terminal'||theme==='runway') {
+    localBox(glazing,0,1.88,27,3.72,.34,backdropZ*1.09);
+    localBox(accent,0,3.95,27,.24,2.8,backdropZ*1.04);
+    for(const x of [-12,-6,0,6,12]) {
+      localBox(trim,x,1.93,.21,3.86,.22);
+      billboard(String(Math.round((x+12)/6)+1).padStart(2,'0'),'PICKUP',x,2.36,1.18);
+    }
+    if(theme==='runway') for(let i=0;i<15;i++) localBox(light,(i-7)*2.4,.10,.24,.17,.24,backdropZ*1.20);
+  } else if(theme==='dock') {
+    for(const [i,x] of [-9,0,9].entries()) {
+      localBox(trim,x,1.48,4.25,2.95,.45);
+      for(let row=1;row<11;row++) localBox(accent,x,row*.25,4.04,.045,.04,backdropZ-Math.sign(backdropZ)*.25);
+      billboard(`0${i+1}`,'LOADING',x,2.95,1.3);
+    }
+  } else {
+    for(const x of [-13,-7,7,13]) {
+      localBox(concrete,x,1.36,.63,2.72,.64);
+      localBox(accent,x,.82,.67,.27,.68);
+      if(theme==='night') localBox(light,x,2.85,1.6,.11,.43);
+    }
+  }
+
+  // Place solid scenery only where the route's swept lane and the setup area are clear.
+  const samples=level.course?.samples;
+  if(!samples) return;
+  if(level.name==='Lower Switchback') {
+    obstacle(concrete,3.5,-2.2,2.30,5.8,.46);
+    for(const side of [-1,1]) box(root,accent,3.5+side*1.02,.47,-2.2,.15,.08,5.8);
+  }
+  if(theme==='canal'||theme==='ferry'||theme==='runway') {
+    const roadEdge=theme==='runway'?light:mat(0x3c6a77,.49,.24);
+    for(const x of [-15.25,15.25]) for(let z=5-halfDepth;z<=halfDepth-5;z+=2) {
+      line(root,roadEdge,x,z,theme==='runway'?.19:.65,theme==='runway'?.24:1.68,.04);
+    }
+  }
+  if(['market','plaza','containers','pillars','islands','night','canal','garage','dock'].includes(theme)) {
+    const tall=theme==='pillars'||theme==='containers'||theme==='dock';
+    const fractions=theme==='islands'?[.22,.40,.59,.75]:[.24,.51,.70];
+    for(const [i,fraction] of fractions.entries()) {
+      const point=samples.find(({distance})=>distance>=level.course.length*fraction);
+      const direction=i%2===0?1:-1;
+      const width=theme==='containers'?1.8:theme==='dock'?1.25:.83;
+      for(const side of [direction,-direction]) {
+        const offset=point.width/2+width/2+1.15;
+        const x=point.x+point.dz*side*offset,z=point.z-point.dx*side*offset;
+        if(Math.abs(x)>14.2||Math.abs(z)>halfDepth-2.8||Math.hypot(x-bx,z-bz)<6||
+          (level.pullUp&&Math.hypot(x-level.pullUp[0],z-level.pullUp[1])<5)||
+          samples.some((p)=>Math.hypot(p.x-x,p.z-z)<2.15+width/2)) continue;
+        obstacle(tall?trim:concrete,x,z,width,width,tall?2.8:.37);
+        box(root,accent,x,tall?.79:.37,z,width+.025,.13,width+.025);
+        if(theme==='market') {
+          for(const delta of [-.55,.55]) box(root,trim,x+delta,.48,z,.07,.89,1.30);
+          box(root,accent,x,.93,z,1.20,.09,1.38);
+        } else if(theme==='containers') {
+          box(root,trim,x,2.90,z,width+.06,.21,width+.08);
+          for(let rib=-3;rib<=3;rib++) box(root,accent,x+rib*.22,1.68,z-width/2-.018,.036,1.85,.035);
+          if(i===1) {
+            const mirror=new T.Mesh(new T.SphereGeometry(.37,24,12),mat(0xc7d3df,.11,.86));
+            mirror.position.set(x,2.53+surfaceHeight(level,z),z-width/2-.17);
+            mirror.scale.z=.26;
+            mirror.userData.onRoad=true;
+            root.add(mirror);
+          }
+        } else if(theme==='canal'||theme==='night') {
+          box(root,light,x,.63,z,.19,.26,.19);
+        }
+        break;
+      }
+    }
+  }
 }
 
 function exteriorSky(level) {
@@ -208,6 +336,9 @@ function pool(root, x,z,width,length,color) {
 
 export function makeWorld(scene, level, quality, maps) {
   const root = new T.Group(); scene.add(root);
+  const halfDepth=level.halfDepth??lotHalfDepth;
+  const extension=halfDepth-lotHalfDepth;
+  const endRow=[3-halfDepth,halfDepth-3];
   const roof = new T.Group();
   root.add(roof);
   const midnight = level.type === 'night';
@@ -215,7 +346,7 @@ export function makeWorld(scene, level, quality, maps) {
   const backdrop=underground ? null : exteriorSky(level);
   scene.background=backdrop??new T.Color(level.sky);
   scene.environment=backdrop??scene.userData.studioEnvironment;
-  scene.fog = new T.FogExp2(level.sky, underground ? .022 : .013);
+  scene.fog = new T.FogExp2(level.sky,level.name==='Storm Channel'?.031:underground?.022:.013);
   scene.environmentIntensity = underground ? .60 : .86;
   const fill=new T.HemisphereLight(level.sky,0x514b43,midnight ? .79 : underground ? 1.8 : 2.4);
   root.add(fill);
@@ -225,12 +356,14 @@ export function makeWorld(scene, level, quality, maps) {
   main.castShadow=shadows;
   const size=quality==='High'?2048:1024;
   main.shadow.mapSize.set(size,size);
-  Object.assign(main.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:.5,far:80});
+  Object.assign(main.shadow.camera,{left:-25,right:25,top:25+extension,bottom:-25-extension,near:.5,far:100+extension});
   main.shadow.bias=-.00036; main.shadow.normalBias=.018;
   const [asphalt,stone]=maps.map((map)=>map.clone());
   asphalt.repeat.set(15,15); stone.repeat.set(3,1);
   const surface=mat(level.wet ? 0x7f8893 : 0x959a9e,level.wet ? .26 : .89,level.wet ? .19 : .02,{map:asphalt,bumpMap:asphalt,bumpScale:.031});
-  const ground=new T.PlaneGeometry(84,84,1,level.grade?168:1);
+  const groundDepth=Math.max(84,halfDepth*2+24);
+  const ground=new T.PlaneGeometry(84,groundDepth,1,level.grade?Math.ceil(groundDepth*2):1);
+  asphalt.repeat.y*=groundDepth/84;
   ground.rotateX(-Math.PI/2);
   const vertices=ground.attributes.position;
   for(let i=0;i<vertices.count;i++) vertices.setY(i,surfaceHeight(level,vertices.getZ(i)));
@@ -243,7 +376,7 @@ export function makeWorld(scene, level, quality, maps) {
   const yellow=mat(0xe3b24a,.88);
   const white=mat(0xc4c9c7,.94);
   const blue=mat(0x278a8e,.8);
-  const teal = mat(0x36eee1,.44,.05,{emissive:0x20c4b8,emissiveIntensity:.85});
+  const teal = mat(level.accent,.44,.05,{emissive:level.accent,emissiveIntensity:.65});
   const fluorescent=mat(0xe0edee,.25,.1,{emissive:0xc1e9ff,emissiveIntensity:2.4});
   const glazing=mat(0x334b5d,.28,.48);
   const black=mat(0x252a2c);
@@ -255,16 +388,16 @@ export function makeWorld(scene, level, quality, maps) {
     obstacles.push({x,z,w,d,angle:0});
     return mesh;
   }
-  for (const x of [-16,16]) obstacle(concrete,x,0,.45,44,underground ? 3.5 : .53);
-  for (const z of [-22,22]) obstacle(concrete,0,z,32,.5,underground ? 3.5 : .49);
+  for (const x of [-16,16]) obstacle(concrete,x,0,.45,halfDepth*2,underground ? 3.5 : .53);
+  for (const z of [-halfDepth,halfDepth]) obstacle(concrete,0,z,32,.5,underground ? 3.5 : .49);
   for (let x=-12;x<=12;x+=3) {
-    for (const z of [-19,17]) {
+    for (const z of [3-halfDepth,halfDepth-5]) {
       line(root,white,x,z,.075,4.65);
       line(root,white,x+1.2,z+(z<0?2.28:-2.28),2.43,.065);
     }
   }
-  for (let z=-11;z<=15;z+=4) line(root,white,-4.8,z,.069,1.63);
-  for (const x of [-14.1,14.1]) line(root,yellow,x,0,.09,38);
+  for (let z=-11-extension;z<=15+extension;z+=4) line(root,white,-4.8,z,.069,1.63);
+  for (const x of [-14.1,14.1]) line(root,yellow,x,0,.09,38+extension*2);
   const arrow=new T.Shape();
   arrow.moveTo(-.065,-.75); arrow.lineTo(.065,-.75); arrow.lineTo(.065,.38);
   arrow.lineTo(.36,.14); arrow.lineTo(0,.78); arrow.lineTo(-.36,.14); arrow.lineTo(-.065,.38); arrow.closePath();
@@ -278,14 +411,17 @@ export function makeWorld(scene, level, quality, maps) {
   const bump = box(root,black,-11.75,.023,-2,2.8,.07,.41); bump.receiveShadow=true;
   if (underground) {
     // Keep the southern edge open to the follow camera.
-    const ceiling=box(roof,wall,0,4.0,-10,32,.45,25);
+    const ceiling=box(roof,wall,0,4.0,-10,32,.45,25+extension*2);
     ceiling.receiveShadow=true;
-    for (const z of [-19,-11,-3,5,13,19]) {
+    const beams=extension?Array.from({length:Math.ceil(halfDepth/4)},(_,i)=>3-halfDepth+i*8):[-19,-11,-3,5,13,19];
+    for (const z of beams) {
       box(roof,wall,0,3.64,z,32,.27,.43);
       const pipe=box(roof,mat(0x5d342b,.55,.35),0,3.49,z+.36,32,.09,.095);
       pipe.castShadow=false;
       for (const x of [-13.4,-6.8,8.8,13.4]) {
         if (x === 8.8 && z === -3) continue;
+        if(extension&&(Math.hypot(x-level.bay[0],z-level.bay[1])<4.5||
+          (level.pullUp&&Math.hypot(x-level.pullUp[0],z-level.pullUp[1])<4))) continue;
         if(level.course?.samples.some((p)=>Math.hypot(p.x-x,p.z-z)<level.course.width/2+(level.bridges?1.65:.8))) continue;
         obstacle(concrete,x,z,.65,.67,3.6);
         box(root,trim,x,.33,z,.68,.65,.70);
@@ -298,9 +434,9 @@ export function makeWorld(scene, level, quality, maps) {
         pool(root,x,z+.64,8,7,midnight && x===10 ? 0xef9e67 : 0x8ec5e1);
       }
     }
-    box(root,blue,0,1.06,-21.72,31,.26,.025);
-    box(root,blue,-15.72,1.06,0,.025,.26,43);
-    sign(root,level.replaceTraffic?level.name.toUpperCase():midnight?'P   MIDNIGHT':'P   METRO',midnight?'LOWER LEVEL    •    EXIT  →':'LEVEL 02     •     EXIT  →',-1,2.79,-21.72,0,6);
+    box(root,blue,0,1.06,-21.72-extension,31,.26,.025);
+    box(root,blue,-15.72,1.06,0,.025,.26,43+extension*2);
+    sign(root,level.replaceTraffic?level.name.toUpperCase():midnight?'P   MIDNIGHT':'P   METRO',midnight?'LOWER LEVEL    •    EXIT  →':'LEVEL 02     •     EXIT  →',-1,2.79,-21.72-extension,0,6);
     sign(root,midnight?'B2':'02','PARKING DECK',-6.8,2.42,-2.65,0,1.55);
     sign(root,'EXIT  →','KEEP CLEAR',8,2.48,-10.67,0,2.8);
   } else {
@@ -309,28 +445,29 @@ export function makeWorld(scene, level, quality, maps) {
     for (let i=0;i<6;i++) {
       const x=(i-2.5)*8.4;
       const h=level.type==='airport' ? 5.8 : level.type==='mall' ? 6.6 : 8+rng()*13;
-      box(root,facade,x,h/2,-28,8.1,h,8);
-      box(root,trim,x,h,-28,8.3,.23,8.1);
+      box(root,facade,x,h/2,-28-extension,8.1,h,8);
+      box(root,trim,x,h,-28-extension,8.3,.23,8.1);
       for (let y=2;y<h-.50;y+=2.1) {
-        box(root,glazing,x,y,-23.96,7.72,1.28,.16);
-        for (let pane=-3;pane<=3;pane++) box(root,trim,x+pane*1.03,y,-23.86,.065,1.31,.09);
+        box(root,glazing,x,y,-23.96-extension,7.72,1.28,.16);
+        for (let pane=-3;pane<=3;pane++) box(root,trim,x+pane*1.03,y,-23.86-extension,.065,1.31,.09);
       }
-      box(root,concrete,x,.15,-23.8,8.35,.3,2.4);
+      box(root,concrete,x,.15,-23.8-extension,8.35,.3,2.4);
     }
-    sign(root,level.replaceTraffic?level.name.toUpperCase():level.type==='airport'?'TERMINAL W':level.type==='mall'?'MARKET PLAZA':'HARBOR AVE', 'PARKING   →',2.8,4.1,-23.75,0,6);
+    sign(root,level.replaceTraffic?level.name.toUpperCase():level.type==='airport'?'TERMINAL W':level.type==='mall'?'MARKET PLAZA':'HARBOR AVE', 'PARKING   →',2.8,4.1,-23.75-extension,0,6);
     const poleGeo=new T.CylinderGeometry(.048,.08,4.8,10);
-    for (const x of [-12,12]) for (const z of [-13,0,13]) {
+    for (const x of [-12,12]) for (const z of [-13-extension,0,13+extension]) {
       const pole=new T.Mesh(poleGeo,trim); pole.position.set(x,2.4,z); root.add(pole);
       box(root,concrete,x,.15,z,.54,.30,.54);
       box(root,trim,x*.96,4.79,z,1.32,.08,.22);
       box(root,fluorescent,x*.95,4.74,z,.63,.025,.14);
       if (level.wet || level.type==='mall') pool(root,x*.90,z,9,9,0xb7d8ff);
     }
-    for (const x of [-13,13]) for (const z of [-19,19]) obstacle(concrete,x,z,3.8,1.2,.32);
+    for (const x of [-13,13]) for (const z of endRow) obstacle(concrete,x,z,3.8,1.2,.32);
   }
   sign(root,'P','VISITOR PARKING',12.5,1.62,-11.45,0,1.45);
   box(root,trim,12.5,.68,-11.53,.063,1.35,.063);
-  let tollArm, tollSign;
+  courseLandmarks(root,level,obstacle,teal,concrete,trim,glazing);
+  let tollArm, tollSign, stopSignal;
   if (level.course) {
     const {samples,length}=level.course;
     const cones=[];
@@ -353,7 +490,7 @@ export function makeWorld(scene, level, quality, maps) {
         root.add(marker);
         nextArrow+=5.5;
       }
-      if(point.distance<nextCone||point.distance>length-3) continue;
+      if(point.distance<nextCone||point.distance>(level.setupDistance??length-3)) continue;
       nextCone+=level.coneSpacing??1.02;
       for(const side of [-1,1]) coneAt(...conePosition(samples,index,point.width,side));
     }
@@ -362,6 +499,20 @@ export function makeWorld(scene, level, quality, maps) {
       const sampleIndex=samples.findIndex((point)=>point.x===x&&point.z===z);
       for(const side of [-1,1]) coneAt(...conePosition(samples,sampleIndex,gateWidth,side));
       const toll=index===level.tollGate;
+      if(index===level.stop?.gate) {
+        for(const along of [-1.2,-.6,0]) for(let side=-gateWidth/2+.3;side<gateWidth/2;side+=.55) {
+          const px=x+cosine*side+sine*along,pz=z-sine*side+cosine*along;
+          const stripe=line(root,white,px,pz,.43,.22,.035+roadHeight(level,px,pz));
+          stripe.rotation.y=heading;
+          stripe.userData.onRoad=true;
+        }
+        const px=x+cosine*(gateWidth/2+.8),pz=z-sine*(gateWidth/2+.8);
+        sign(root,'STOP',level.stop.label.toUpperCase(),px,1.4,pz,heading+Math.PI,1.35);
+        const signal=mat(0xc4332c,.32,0,{emissive:0xd13a29,emissiveIntensity:.95});
+        box(root,trim,px,.95,pz,.13,1.9,.13);
+        stopSignal=box(root,signal,px,1.91,pz,.24,.22,.24);
+        stopSignal.userData.wait=level.stop.seconds;
+      }
       for(let side=-gateWidth/2+.38;side<gateWidth/2-.3;side+=.65) {
         const px=x+cosine*side,pz=z-sine*side;
         const dash=line(root,toll?white:teal,px,pz,toll ? .65 : .41,toll ? .23 : .093,.027+roadHeight(level,px,pz));
@@ -423,57 +574,63 @@ export function makeWorld(scene, level, quality, maps) {
     }
   }
   const bayWidth=level.bayWidth??baySize.width;
+  const bayLength=level.bayLength??baySize.length;
   const [bx,bz,a] = level.bay;
-  const bay = new T.Group(); bay.position.set(bx,0,bz); bay.rotation.y=a; root.add(bay);
+  const bay=new T.Group();
+  bay.position.set(bx,roadHeight(level,bx,bz),bz);
+  bay.rotation.set(-Math.atan(roadSlope(level,bx,bz,Math.sin(a),Math.cos(a))),a,
+    Math.atan(roadSlope(level,bx,bz,Math.cos(a),-Math.sin(a))),'YXZ');
+  bay.userData.onRoad=true;
+  root.add(bay);
   const riser = level.type === 'night' ? 0xffb07a : 0xc5d7dc;
   if (underground) {
     const seam=mat(0x363e45);
     const conduit=mat(0x869aa8,.43,.51);
     const ladder=mat(0xa84330,.58,.32);
     for (let x=-14; x<=14; x+=4.7) {
-      box(root,seam,x,1.76,-21.735,.015,3.15,.012);
+      box(root,seam,x,1.76,-21.735-extension,.015,3.15,.012);
       line(root,seam,x,-13,.025,17,.013);
     }
     for (const z of [-7,1,9,16]) line(root,seam,0,z,31,.021,.013);
-    box(root,conduit,0,2.49,-21.72,31,.038,.045);
-    box(root,conduit,0,2.61,-21.72,31,.036,.045);
-    box(root,ladder,-13.62,.94,-21.59,.22,.56,.17);
-    box(root,ladder,-13.62,1.6,-21.65,.04,.85,.06);
-    sign(root,'STAIR 02','PEDESTRIAN EXIT',-11.35,2.15,-21.68,0,2.55);
+    box(root,conduit,0,2.49,-21.72-extension,31,.038,.045);
+    box(root,conduit,0,2.61,-21.72-extension,31,.036,.045);
+    box(root,ladder,-13.62,.94,-21.59-extension,.22,.56,.17);
+    box(root,ladder,-13.62,1.6,-21.65-extension,.04,.85,.06);
+    sign(root,'STAIR 02','PEDESTRIAN EXIT',-11.35,2.15,-21.68-extension,0,2.55);
     const shutter=mat(0x505d64,.68,.16);
-    box(root,shutter,12.4,1.30,-21.68,4.52,2.59,.055);
-    for(let j=0;j<15;j++) box(root,trim,12.4,.27+j*.154,-21.63,4.52,.018,.026);
+    box(root,shutter,12.4,1.30,-21.68-extension,4.52,2.59,.055);
+    for(let j=0;j<15;j++) box(root,trim,12.4,.27+j*.154,-21.63-extension,4.52,.018,.026);
     for(const x of [-14.5,14.5]) {
-      box(root,fluorescent,x,2.96,-21.62,1.42,.05,.10);
-      pool(root,x,-19,4.6,6,riser);
+      box(root,fluorescent,x,2.96,-21.62-extension,1.42,.05,.10);
+      pool(root,x,3-halfDepth,4.6,6,riser);
     }
   } else {
     const curb=mat(0xa0a39b,.85,.01,{map:stone});
     const sidewalk=mat(0x7a817e,.93,.02,{map:stone});
     for(const x of [-15.3,15.3]) {
-      box(root,sidewalk,x,.10,0,1.08,.2,42);
-      box(root,curb,x*.965,.106,0,.17,.21,42);
-      for(let z=-20;z<=20;z+=2.1) line(root,black,x,z,1,.018,.209);
+      box(root,sidewalk,x,.10,0,1.08,.2,42+extension*2);
+      box(root,curb,x*.965,.106,0,.17,.21,42+extension*2);
+      for(let z=2-halfDepth;z<=halfDepth-2;z+=2.1) line(root,black,x,z,1,.018,.209);
     }
     if(level.type==='mall') {
       const coping=mat(0x5a4b40), warm=mat(0xa5754d,.59,.1,{emissive:0x986337,emissiveIntensity:.37});
-      box(root,coping,1,3.32,-22.7,21.4,.19,2.6);
-      box(root,warm,1,3.20,-21.41,21.4,.075,.10);
+      box(root,coping,1,3.32,-22.7-extension,21.4,.19,2.6);
+      box(root,warm,1,3.20,-21.41-extension,21.4,.075,.10);
       for(const x of [-8,-2,4,10]) {
-        box(root,glazing,x,1.50,-23.86,4.2,2.50,.26);
-        box(root,coping,x,1.5,-23.67,.09,2.50,.09);
+        box(root,glazing,x,1.50,-23.86-extension,4.2,2.50,.26);
+        box(root,coping,x,1.5,-23.67-extension,.09,2.50,.09);
       }
       for(const x of [-10.9,-9.8,-8.7,8.7,9.8,10.9]) {
-        obstacle(yellow,x,-20.8,.15,.15,.86);
-        box(root,black,x,.65,-20.8,.158,.12,.158);
+        obstacle(yellow,x,-20.8-extension,.15,.15,.86);
+        box(root,black,x,.65,-20.8-extension,.158,.12,.158);
       }
     }
     if(level.type==='airport') {
-      box(root,concrete,0,5.8,-25,62,.22,3.45);
-      box(root,glazing,0,6.68,-24.2,62,1.55,.33);
-      box(root,trim,0,7.51,-24.2,62,.15,1.36);
-      for(let x=-29;x<30;x+=2.1) box(root,trim,x,6.65,-24,.064,1.58,.12);
-      sign(root,'DEPARTURES','W1–W8  •  TERMINAL WEST',-10,2.75,-23.68,0,4.6);
+      box(root,concrete,0,5.8,-25-extension,62,.22,3.45);
+      box(root,glazing,0,6.68,-24.2-extension,62,1.55,.33);
+      box(root,trim,0,7.51,-24.2-extension,62,.15,1.36);
+      for(let x=-29;x<30;x+=2.1) box(root,trim,x,6.65,-24-extension,.064,1.58,.12);
+      sign(root,'DEPARTURES','W1–W8  •  TERMINAL WEST',-10,2.75,-23.68-extension,0,4.6);
       for(const x of [-12,12]) {
         box(root,concrete,x,.21,-8.5,2.55,.42,1.23);
         box(root,blue,x,1.45,-8.5,.19,2.5,.19);
@@ -485,8 +642,8 @@ export function makeWorld(scene, level, quality, maps) {
       const illuminated=mat(0xa99e78,.47,.23,{emissive:0xba9869,emissiveIntensity:.42});
       for(let i=0;i<16;i++) {
         const x=(i-7.5)*4.7,h=8+((i*19)%17);
-        box(root,wall,x,h/2,-36,4.55,h,7.5);
-        for(let y=3;y<h;y+=2.45) if((i+Math.round(y))%3) box(root,illuminated,x,y,-32.22,2.7,.43,.025);
+        box(root,wall,x,h/2,-36-extension,4.55,h,7.5);
+        for(let y=3;y<h;y+=2.45) if((i+Math.round(y))%3) box(root,illuminated,x,y,-32.22-extension,2.7,.43,.025);
       }
       box(root,black,-13.6,2.13,5,.14,4.25,.14);
       box(root,black,-13.6,3.82,5,.36,.91,.27);
@@ -496,15 +653,31 @@ export function makeWorld(scene, level, quality, maps) {
     }
   }
   const patch=mat(0x257c79,.82,.03,{transparent:true,opacity:.26,depthWrite:false});
-  line(bay,patch,0,0,bayWidth-.06,baySize.length-.04,.022);
+  line(bay,patch,0,0,bayWidth-.06,bayLength-.04,.022);
   for (const x of [-bayWidth/2,bayWidth/2]) {
-    line(bay,teal,x,0,.062,baySize.length+.02,.032);
-    for (const end of [-1,1]) line(bay,teal,x*.81,end*baySize.length/2,.61,.075,.033);
+    line(bay,teal,x,0,.062,bayLength+.02,.032);
+    for (const end of [-1,1]) line(bay,teal,x*.81,end*bayLength/2,.61,.075,.033);
   }
   const signSide=level.gates?-1:1;
-  sign(bay,'P','TARGET BAY',0,1.08,signSide*3.24,level.gates?0:Math.PI,1.52);
-  box(bay,trim,0,.48,signSide*3.28,.062,.96,.056);
-  box(bay,trim,0,.042,signSide*3.28,.21,.085,.21);
+  const label=level.maneuver==='dock'?'LOADING DOCK':level.maneuver==='parallel'?'PARALLEL BAY':'TARGET BAY';
+  sign(bay,'P',label,0,1.08,signSide*(bayLength/2+.25),level.gates?0:Math.PI,1.52);
+  box(bay,trim,0,.48,signSide*(bayLength/2+.27),.062,.96,.056);
+  if(level.maneuver==='dock') {
+    for(const side of [-1,1]) box(bay,yellow,side*.58,.065,-bayLength/2-.12,.65,.13,.17);
+  }
+  if(level.maneuver==='curb'||level.maneuver==='parallel') {
+    line(bay,white,-bayWidth/2-.18,0,.19,bayLength+.7,.034);
+    for(const z of [-bayLength/2-.27,bayLength/2+.27]) line(bay,white,-bayWidth*.32,z,.56,.13,.031);
+  }
+  if(level.pullUp) {
+    const [x,z]=level.pullUp;
+    for(const side of [-1,1]) {
+      const px=x+Math.cos(a)*side*.82,pz=z-Math.sin(a)*side*.82;
+      const mark=line(root,white,px,pz,.10,2.6,.035+roadHeight(level,px,pz));
+      mark.rotation.y=a;
+      mark.userData.onRoad=true;
+    }
+  }
   pool(bay,0,0,4.5,7,0x36d3bf);
   const parked = underground ? [[4,-17,0],[-10,-17,0],[11,-17,Math.PI],[10,17,Math.PI],[-10,17,0]]
     : [[-10,-18,0],[10,-18,Math.PI],[11,16,Math.PI],[-10,17,0],[4,17,0]];
@@ -517,7 +690,7 @@ export function makeWorld(scene, level, quality, maps) {
     const geometry=new T.CircleGeometry(1,18);
     for (let i=0;i<47;i++) {
       const mesh=new T.Mesh(geometry,puddle);
-      mesh.rotation.x=-Math.PI/2; mesh.position.set((rng()-.5)*29,.017+rng()*.003,(rng()-.5)*40);
+      mesh.rotation.x=-Math.PI/2; mesh.position.set((rng()-.5)*29,.017+rng()*.003,(rng()-.5)*(40+extension*2));
       mesh.scale.set(.24+rng()*1.7,.10+rng()*.74,1); root.add(mesh); wetPatches.push(mesh);
     }
   }
@@ -548,7 +721,17 @@ export function makeWorld(scene, level, quality, maps) {
   batchBoxes(root);
   batchBoxes(roof);
   batchBoxes(bay);
-  return { root, roof, backdrop, obstacles, parked:traffic, bay, teal, tollArm, tollSign, bump: {x:-11.75,z:-2,w:2.8,d:.41}, wetPatches };
+  return { root, roof, backdrop, obstacles, parked:traffic, bay, teal, tollArm, tollSign, stopSignal, bump: {x:-11.75,z:-2,w:2.8,d:.41}, wetPatches };
+}
+
+export function updateStopSignal(world,hold) {
+  const signal=world.stopSignal;
+  if(!signal) return;
+  const open=hold>=signal.userData.wait;
+  if(signal.userData.open===open) return;
+  signal.userData.open=open;
+  signal.material.color.setHex(open?0x44d98f:0xc4332c);
+  signal.material.emissive.setHex(open?0x45ed97:0xd13a29);
 }
 
 export function updateTollGate(world,hold,dt) {

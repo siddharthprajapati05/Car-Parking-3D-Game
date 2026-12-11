@@ -1,10 +1,12 @@
 import { trafficCarIds } from './cars.js';
 import { buildCourse } from './course-path.js';
+import { levelDesigns } from './level-designs.js';
 
 export const baySize = { width: 2.98, length: 6.04 };
+export const lotHalfDepth=22;
 
 export const levels = [
-  { name:'Metro Garage', place:'Downtown • Level 02', type:'garage', reward:120, start:[0,10,0], bay:[4,-5,Math.PI/2], sky:0x71879a, sun:0xbddcff },
+  { name:'Metro Garage', place:'Downtown training garage', type:'garage', reward:120, start:[0,10,0], bay:[0,-2,Math.PI], bayWidth:3.6, sky:0x71879a, sun:0xbddcff },
   { name:'Market Plaza', place:'Shopping district • Sunset', type:'mall', reward:145, sky:0xd89a78, sun:0xffc59c },
   { name:'Harbor Avenue', place:'City streets • Rain', type:'city', reward:170, sky:0x526877, sun:0xa1b8d5, wet:true },
   {
@@ -25,41 +27,45 @@ const districts = [
   { type:'night', place:'Underground at night', sky:0x243443, sun:0xa6c8ff, wet:true },
 ];
 
-// The location list stays fixed while each course gets its own route through the lot.
-const routes = [
+const introductoryRoutes = [
   [[-10,15],[-10,-10]],
   [[-10,15],[-10,-7],[9,-7]],
   [[10,15],[10,-10],[-10,-10],[-10,2]],
   [[-10,15],[-10,-13],[10,-13],[10,15]],
   [[-10,5],[-10,-14],[10,-14],[10,14],[-7,14]],
-  [[-9,17],[-9,0],[2,-6],[9,-15]],
-  [[10,17],[10,1],[-7,-6],[-9,-17]],
-  [[-10,-17],[-10,-2],[-3,4],[7,5],[7,17]],
-  [[10,-4.5],[10,17],[-10,17],[-10,-17],[8,-17]],
-  [[-10,16],[-10,-15],[10,-15],[10,8]],
-  [[-10,16],[-10,5],[4,5],[10,-6],[10,-17]],
-  [[-10,16],[-10,0],[-3,-12],[10,-12]],
-  [[10,16],[10,7],[2,-1],[-6,-7],[-6,-17]],
-  [[10,-14],[10,14],[-10,14],[-10,-9]],
-  [[-10,-16],[-10,-2],[-2,9],[11,9]],
-  [[10,-16],[10,-5],[-6,-5],[-10,7],[-10,17]],
-  [[9,16],[9,7],[3,1],[-7,-4],[-7,-16]],
-  [[10,15],[10,4],[0,0],[-9,-15]],
-  [[-10,13],[-10,-10],[0,-15],[10,-15]],
-  [[10,16],[10,5],[2,-4],[-9,-4],[-9,-17]],
-  [[-10,16],[-10,4],[0,4],[8,-7],[8,-17]],
-  [[10,-14],[10,14],[-10,14],[-10,-14]],
-  [[9,-17],[9,-5],[1,2],[-9,6],[-9,17]],
-  [[9,17],[9,6],[1,1],[-8,-4],[-8,-17]],
-  [[10,17],[10,-13],[-10,-13],[-10,13]],
-  [[-10,17],[-10,-15],[10,-15],[10,14]],
-  [[10,16],[1,11],[-8,2],[-10,-7],[-10,-17]],
-  [[-10,-4],[-10,14],[10,14],[10,-14],[-6,-14]],
-  [[-10,2],[-10,-17],[10,-17],[10,17],[-8,17]],
 ];
 
+const advancedLayouts = [
+  [[-11,14],[-11,-16],[0,-16],[0,16],[11,16],[11,-15]],
+  [[-11,13],[-11,-16],[1,-15],[0,16],[11,15],[11,-14]],
+  [[-11,13],[-11,-16],[-1,-16],[0,16],[11,16],[10,-14]],
+  [[-11,15],[-11,-16],[1,-16],[0,15],[11,16],[11,-14]],
+  [[-11,6],[-11,-16],[11,-16],[11,16],[-3,16],[-3,-8]],
+  [[-11,14],[-11,-15],[11,-15],[11,16],[0,16],[0,-10]],
+];
+
+// Trim the approach and parking ends independently to vary route length without losing turns.
+const advancedRoutes = [
+  [0,1,1,12,9],[2,-1,1,9,7],[4,-1,1,5,8],[1,1,-1,8,6],[3,1,1,7,3],[5,-1,1,11,7],
+  [1,-1,-1,7,6],[4,1,-1,5,6],[2,1,1,7,4],[0,-1,-1,5,6],[3,-1,-1,7,4],[1,1,1,8,0],
+  [4,-1,-1,5,3],[0,-1,1,5,2],[5,1,-1,3,5],[2,-1,-1,4,2],[3,1,-1,3,2],[5,-1,-1,3,0],
+  [1,1,1,2,2],[1,-1,1,2,1],[2,1,-1,2,0],[5,1,1,1,2],[3,-1,1,1,0],[5,-1,1,0,0],
+].map(([layout,flipX,flipZ,leadTrim,finishTrim])=>{
+  const points=advancedLayouts[layout].map(([x,z])=>[x*flipX,z*flipZ]);
+  const trim=(endpoint,neighbor,distance)=>{
+    const [x,z]=points[endpoint], [nextX,nextZ]=points[neighbor];
+    const ratio=distance/Math.hypot(nextX-x,nextZ-z);
+    points[endpoint]=[x+(nextX-x)*ratio,z+(nextZ-z)*ratio];
+  };
+  trim(0,1,leadTrim);
+  trim(points.length-1,points.length-2,finishTrim);
+  return points;
+});
+
+const routes=[...introductoryRoutes,...advancedRoutes];
+
 const names = [
-  'Civic Center','Galleria East','Canal Crossing','Arrivals Loop','Sublevel One',
+  'Civic Center','Rooftop Garage','Canal Crossing','Arrivals Loop','Sublevel One',
   'Pillar Lane','Retail Annex','Rainwater Row','South Concourse','Service Basement',
   'North Structure','Plaza Service Lane','Floodlit Waterfront','Terminal Overpass','Lower Switchback',
   'Concrete Chicane','Loading Court','Dockside Chute','Runway Service Road','Basement Descent',
@@ -84,23 +90,69 @@ const introductoryCourses = [
 ];
 
 const harderLevels=new Set([17,18,19,20,21,24,25]);
-const tollLevels=new Set([2,3,5,...harderLevels]);
+Object.assign(levels[6],{type:'roof',place:'Open-air rooftop parking',sky:0xd99579,sun:0xffcfaf,
+  grade:[[-22,2],[-9,2],[0,1.7],[11,0],[22,0]]});
+
+const tollLevels=new Set([2,3,5,7,...harderLevels]);
 export const tollWait=3;
 export const tollArmOffset=3.1;
 
+function fitCourse(points,radius,opening,difficulty,target) {
+  let low=.55,high=3;
+  let best;
+  for(let i=0;i<22;i++) {
+    const scale=(low+high)/2;
+    const course=buildCourse(points.map(([x,z])=>[x,z*scale]),radius,opening,difficulty);
+    if(!best||Math.abs(course.length-target)<Math.abs(best.course.length-target)) best={course,scale};
+    if(Math.abs(course.length-target)<.005) break;
+    if(course.length<target) low=scale;
+    else high=scale;
+  }
+  return best;
+}
+
 for(const [index,points] of routes.entries()) {
   const level=levels[index+1];
+  const maneuver=levelDesigns[index+1][2];
   const intro=introductoryCourses[index];
   const harder=harderLevels.has(index+2);
   const opening=(intro?.width??(index<=8?4.20-index*.06125:3.71-(index-8)*.028))-(harder ? .18 : 0);
   const difficulty=(intro?.difficulty??(index<=8?.64+index*.045:1+(index-8)*.025))+(harder ? .24 : 0);
   const radius=intro?.radius??(level.wet?8.9-Math.min(1.65,difficulty)*.66:7.5-Math.min(1.65,difficulty)*.53);
-  const course=buildCourse(points,radius,opening,difficulty);
+  const target=index>=5?75+(index-5)*5:null;
+  const fitted=target?fitCourse(points,radius,opening,difficulty,target):null;
+  const course=fitted?.course??buildCourse(points,radius,opening,difficulty);
+  if(fitted) level.halfDepth=Math.max(lotHalfDepth,Math.ceil(16*fitted.scale+6));
+  const halfDepth=level.halfDepth??lotHalfDepth;
   const start=course.samples[0], end=course.samples.at(-1);
   const startHeading=Math.atan2(start.dx,start.dz);
   const endHeading=Math.atan2(end.dx,end.dz);
   level.course=course;
   level.gates=course.gates;
+  const reverse=maneuver==='reverse'||maneuver==='dock'||maneuver==='parallel';
+  const parallel=maneuver==='parallel';
+  const setup=parallel?{x:end.x-end.dx*7.8,z:end.z-end.dz*7.8}:
+    reverse?course.samples.find((point)=>point.distance>=course.length-5.4):end;
+  let side=Math.abs(setup.x+end.dz*3)>Math.abs(setup.x-end.dz*3)?-1:1;
+  if(parallel) {
+    const clearance=(candidate)=>{
+      const x=setup.x+end.dz*candidate*3.87-end.dx*8.0;
+      const z=setup.z-end.dx*candidate*3.87-end.dz*8.0;
+      return Math.min(15-Math.abs(x),halfDepth-1-Math.abs(z),...course.samples.map((point)=>Math.hypot(point.x-x,point.z-z)));
+    };
+    if(clearance(-side)>clearance(side)) side=-side;
+  }
+  const shift=maneuver==='parallel'?3.15:maneuver==='angled'?1.25:0;
+  const approach=Math.atan2(end.dx,end.dz);
+  const bayAngle=approach+(reverse?0:Math.PI)+(maneuver==='angled'?side*.48:0);
+  if(reverse||shift) {
+    for(let i=level.gates.length-1;i>0;i--) {
+      const [x,z]=level.gates[i];
+      const sample=course.samples.find((point)=>point.x===x&&point.z===z);
+      if(sample.distance>course.length-(parallel?13:reverse?11:6)) level.gates.splice(i,1);
+    }
+    level.setupDistance=course.length-(parallel?15:reverse?12:6);
+  }
   if(tollLevels.has(index+2)) {
     level.tollGate=0;
     const [x,z,width]=level.gates[0];
@@ -117,37 +169,32 @@ for(const [index,points] of routes.entries()) {
     }
   }
   level.start=[start.x,start.z,startHeading-Math.PI];
-  level.bay=[end.x,end.z,endHeading+Math.PI];
+  level.bay=[setup.x+end.dz*side*shift,setup.z-end.dx*side*shift,bayAngle];
+  if(reverse) level.pullUp=[end.x,end.z];
+  if(maneuver==='parallel') level.bayLength=7.4;
   level.bayWidth=intro?.bayWidth??(index<=8?2.76-index*.02625:2.55-(index-8)*.012);
   if(harder) level.bayWidth-=.10;
+  if(reverse||shift) level.bayWidth=Math.max(level.bayWidth,index<7?3:2.55);
   if(intro) level.coneSpacing=intro.coneSpacing;
   level.replaceTraffic=true;
   // From behind the adjacent cars the aisle stays wide until the very last meters.
   const parkingClearance=intro?2.75+(intro.bayWidth-2.76)/2:2.75;
-  level.traffic=[-1,1].map((side,i)=>[
+  level.traffic=reverse||shift?[]:[-1,1].map((side,i)=>[
     end.x+end.dz*side*parkingClearance+end.dx*.3,end.z-end.dx*side*parkingClearance+end.dz*.3,
     endHeading+i*Math.PI,trafficCarIds[(index+i*2)%trafficCarIds.length],
   ]);
+  if(maneuver==='parallel') {
+    const [x,z]=level.bay;
+    level.traffic=[-8,8].map((offset,i)=>[
+      x+end.dx*offset+end.dz*side*.72,z+end.dz*offset-end.dx*side*.72,
+      approach,trafficCarIds[(index+i)%trafficCarIds.length],
+    ]).filter(([x,z])=>Math.abs(x)<13&&Math.abs(z)<halfDepth-3.5);
+  }
 }
 
-const breakerLocations=new Map([
-  [7,[.20,.65]],[10,[.48]],[13,[.24,.73]],[17,[.45]],
-  [21,[.22,.64]],[24,[.33,.72]],[27,[.20,.54,.80]],[30,[.18,.51,.76]],
-]);
-
-// Entries choose a straight and leave the final ramps clear of the parking bay.
-const bridgeLocations=new Map([
-  [5,[[0,'Opening bridge'],[2,'Final bridge']]],
+const earlyBridges=new Map([
+  [5,[[0,'Opening bridge']]],
   [6,[[0,'Opening bridge'],[2,'Mid-course bridge']]],
-  [7,[[0,'Opening bridge']]],[8,[[1,'Mid-course bridge']]],[9,[[0,'Opening bridge']]],
-  [10,[[0,'Opening bridge'],[2,'Mid-course bridge']]],
-  [11,[[0,'Opening bridge'],[2,'Final bridge']]],
-  [13,[[0,'Opening bridge']]],[15,[[0,'Opening bridge'],[2,'Final bridge']]],
-  [16,[[1,'Mid-course bridge']]],[19,[[2,'Final bridge']]],[20,[[0,'Opening bridge']]],
-  [22,[[2,'Mid-course bridge']]],[23,[[0,'Opening bridge'],[2,'Final bridge']]],
-  [26,[[0,'Opening bridge'],[2,'Final bridge']]],
-  [28,[[1,'Mid-course bridge']]],[29,[[0,'Opening bridge'],[2,'Mid-course bridge']]],
-  [30,[[0,'Opening bridge'],[3,'Final bridge']]],
 ]);
 
 function placeBridge(level,[segment,label]) {
@@ -165,20 +212,77 @@ function placeBridge(level,[segment,label]) {
     height:Math.min(1.42,length*.095),label};
 }
 
-for(const [index,level] of levels.entries()) {
-  level.time=180;
-  const placements=bridgeLocations.get(index+1);
-  if(placements) level.bridges=placements.map((placement)=>placeBridge(level,placement));
-  const fractions=breakerLocations.get(index+1);
-  if(fractions) {
-    level.breakers=fractions.map((fraction)=>{
-      const point=level.course.samples.find(({distance})=>distance>=level.course.length*fraction);
-      return {x:point.x,z:point.z,angle:Math.atan2(point.dx,point.dz),w:point.width-.12,d:.64};
+function advancedBridges(level) {
+  const {straights,samples}=level.course;
+  const last=straights.length-1;
+  const groups=straights.map(({x,z,dx,dz,length},segment)=>{
+    const from=1.65;
+    const to=length-(segment===last?(level.pullUp?13:8):1.65);
+    const toll=segment===0?level.gates[level.tollGate]:null;
+    const width=Math.max(level.course.width+3.55,toll?toll[2]+1.1:0);
+    const rail=width/2-.08;
+    const label=segment===0?'Opening bridge':segment===last?'Final bridge':'Mid-course bridge';
+    const blocked=(start,end)=>samples.some((point)=>{
+      const ox=point.x-x,oz=point.z-z;
+      const along=ox*dx+oz*dz;
+      const side=ox*dz-oz*dx;
+      return along>start-1.25&&along<end+1.25&&Math.abs(Math.abs(side)-rail)<1.55;
     });
-  }
+    const find=(start,end)=>{
+      for(let size=Math.min(14,end-start);size>=5.5;size-=.5) {
+        for(let inset=start;inset+size<=end+.001;inset+=.5) {
+          if(blocked(inset,inset+size)) continue;
+          return {x:x+dx*inset,z:z+dz*inset,dx,dz,length:size,width,
+            height:Math.min(1.42,size*.105),label};
+        }
+      }
+      return null;
+    };
+    if(to-from<17||toll) return [find(from,to)].filter(Boolean);
+    const middle=(from+to)/2;
+    const split=[find(from,middle-1),find(middle+1,to)].filter(Boolean);
+    return split.length===2?split:[find(from,to)].filter(Boolean);
+  });
+  // Use several parts of the course before adding a second bridge to a long straight.
+  return [...groups.flatMap((group)=>group.slice(0,1)),...groups.flatMap((group)=>group.slice(1))].slice(0,4);
 }
 
-levels[6]=structuredClone(levels[4]);
+for(const [index,level] of levels.entries()) {
+  const [theme,landmark,maneuver,accent,time]=levelDesigns[index];
+  Object.assign(level,{theme,landmark,maneuver,accent,time,forgiving:index<8});
+  if(index===24) level.grade=[[-22,-2.5],[-13,-2.5],[-3,-1.8],[6,-.9],[17,0],[22,0]];
+  if(index===17) Object.assign(level,{sky:0x344559,sun:0xb2ceff});
+  if(index===27) Object.assign(level,{sky:0x3e5266,sun:0xaeccdf});
+  const placements=earlyBridges.get(index+1);
+  if(placements) level.bridges=placements.map((placement)=>placeBridge(level,placement));
+  if(index>=6) {
+    level.bridges=advancedBridges(level);
+    const count=index<14?3:index<22?4:5;
+    level.breakers=Array.from({length:count},(_,i)=>{
+      const distance=level.course.length*(.23+i*.54/(count-1));
+      const point=level.course.samples.find((sample)=>sample.distance>=distance);
+      return {x:point.x,z:point.z,angle:Math.atan2(point.dx,point.dz),w:point.width-.12,
+        d:.70+(count-3)*.10,height:.10+(count-3)*.02};
+    });
+    level.time=Math.max(time,Math.round(level.course.length*1.35/5)*5);
+  }
+  if([24,25,29].includes(index+1)) {
+    const gate=level.gates.findIndex(([x,z],gateIndex)=>gateIndex>0&&level.course.samples.some((point)=>point.x===x&&point.z===z&&point.distance>15));
+    if(gate>=0) level.stop={gate,seconds:1,label:index===24?'Hill stop':'Service crossing'};
+  }
+  if(level.course&&(level.course.length>=60||index>=25)) {
+    level.practice=level.gates.flatMap(([x,z],gate)=>{
+      if(gate!==Math.floor(level.gates.length/2)&&!(index===29&&gate===Math.floor(level.gates.length*.75))) return [];
+      const sample=level.course.samples.find((point)=>point.x===x&&point.z===z);
+      const start=level.course.samples.find((point)=>point.distance>=sample.distance-1.8);
+      return [{gate,x:start.x,z:start.z,angle:Math.atan2(start.dx,start.dz),label:index===29?(gate<level.gates.length*.6?'Practice the middle ramp':'Practice the switchback'):undefined}];
+    });
+    if(index===29) {
+      const end=level.course.samples.at(-1);
+      level.practice.push({gate:level.gates.length,x:end.x,z:end.z,angle:Math.atan2(end.dx,end.dz),label:'Practice the reverse bay'});
+    }
+  }
+}
 
 export function surfaceHeight(level,z) {
   const grade=level.grade;

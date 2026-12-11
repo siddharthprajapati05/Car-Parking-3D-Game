@@ -12,22 +12,28 @@ export function parkingCheck(car, level) {
   const offset = [car.x-x,car.z-z];
   const gate=level.gates?.[car.gate];
   const toll=gate&&car.gate===level.tollGate&&car.tollHold<tollWait;
-  const target=gate?[car.x-gate[0],car.z-gate[1]]:offset;
+  const stop=gate&&car.gate===level.stop?.gate&&car.stopHold<level.stop.seconds;
+  const pullUp=!gate&&level.pullUp&&!car.staged;
+  const destination=gate||(pullUp?level.pullUp:level.bay);
+  const target=[car.x-destination[0],car.z-destination[1]];
   const distance = Math.hypot(...target);
   const [carSide,carFront] = axes(car.angle);
   const heading = Math.atan2(-dot(carSide,target),-dot(carFront,target));
   const alignment = Math.acos(Math.min(1,Math.abs(Math.cos(car.angle-angle))));
   const bayWidth=level.bayWidth??baySize.width;
+  const bayLength=level.bayLength??baySize.length;
   const width = Math.cos(alignment)*car.w/2 + Math.sin(alignment)*car.d/2;
   const length = Math.cos(alignment)*car.d/2 + Math.sin(alignment)*car.w/2;
   const sideOffset = Math.abs(dot(side,offset)), lengthOffset = Math.abs(dot(front,offset));
   // Match the painted outline, including the width of the paint.
   const inside = sideOffset+width <= bayWidth/2+.04 &&
-    lengthOffset+length <= baySize.length/2+.04;
-  const aligned = alignment <= Math.PI/8;
+    lengthOffset+length <= bayLength/2+.04;
+  const correctFacing=Math.cos(car.angle-angle)*(level.pullUp||!level.course?1:-1)>0;
+  const aligned=alignment<=Math.PI/8&&correctFacing;
   const stopped = Math.abs(car.speed) <= .32;
-  return {distance,heading,inside,aligned,stopped,gate,toll,
-    near:!gate&&sideOffset < baySize.width && lengthOffset < baySize.length*.8};
+  return {distance,heading,inside,aligned,stopped,gate,toll,stop,pullUp,
+    centered:sideOffset<=.16&&lengthOffset<=.45&&alignment<=Math.PI/24,
+    near:!gate&&sideOffset<bayWidth&&lengthOffset<bayLength*.8};
 }
 
 function footprintPoints(pose,[side,front]) {
@@ -81,7 +87,8 @@ export function wheelSteering(spec,steer,index) {
 export function createDrive(spec, level) {
   return { x:level.start[0], z:level.start[1], angle:level.start[2]+Math.PI, w:spec.width,
     d:spec.length, footprint:spec.footprint, wheelTravel:spec.track?[0,0,0,0]:undefined, speed:0, steer:0, gear:'D', shift:null, damage:0, pitch:0, roll:0,
-    travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0, tollHold:0 };
+    travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0,
+    tollHold:0, stopHold:0, staged:false, conesHit:new Set() };
 }
 
 export function driveStep(car, spec, input, world, level, dt) {
@@ -121,28 +128,36 @@ export function driveStep(car, spec, input, world, level, dt) {
   const next = { ...car, x:car.x+Math.sin(mid)*car.speed*dt,
     z:car.z+Math.cos(mid)*car.speed*dt, angle:car.angle+change };
   const gate=level.gates?.[car.gate];
-  if(gate&&car.gate===level.tollGate&&car.tollHold<tollWait) {
+  const holdKey=car.gate===level.tollGate?'tollHold':car.gate===level.stop?.gate?'stopHold':null;
+  const wait=holdKey==='tollHold'?tollWait:level.stop?.seconds;
+  if(gate&&holdKey&&car[holdKey]<wait) {
     const [x,z,width,angle]=gate;
     const [side,forward]=axes(angle);
     const offset=[car.x-x,car.z-z];
     const depth=dot(offset,forward);
     const inStopZone=depth>=-1.6&&depth<=0&&Math.abs(dot(offset,side))<=width/2;
     const stationary=Math.abs(car.speed)<=.08&&!throttle;
-    car.tollHold=inStopZone&&stationary?Math.min(tollWait,car.tollHold+dt):0;
-    if(tollWait-car.tollHold<1e-9) car.tollHold=tollWait;
-    if(car.tollHold<tollWait&&depth<=0&&dot([next.x-x,next.z-z],forward)>0) {
+    car[holdKey]=inStopZone&&stationary?Math.min(wait,car[holdKey]+dt):0;
+    if(wait-car[holdKey]<1e-9) car[holdKey]=wait;
+    if(car[holdKey]<wait&&depth<=0&&dot([next.x-x,next.z-z],forward)>0) {
       next.x=car.x; next.z=car.z; next.angle=car.angle;
       car.speed=0;
     }
   }
   car.hit=0; car.cooldown=Math.max(0,car.cooldown-dt);
-  const contact=world.obstacles.find((item)=>(item.vehicle||item.cone)&&overlaps(next,item));
-  if (contact) {
+  const vehicleContact=world.obstacles.find((item)=>item.vehicle&&overlaps(next,item));
+  const contact=vehicleContact??world.obstacles.find((item)=>item.cone&&!car.conesHit.has(item)&&overlaps(next,item));
+  if(contact&&(contact.vehicle||!level.forgiving)) {
     car.contact=contact.cone?'cone':'vehicle';
     car.hit=Math.max(.5,Math.abs(car.speed));
     car.speed=0;
     car.hold=0;
     return false;
+  }
+  if(contact?.cone) {
+    car.conesHit.add(contact);
+    car.damage=Math.min(99,car.damage+5);
+    car.hit=.5;
   }
   if (world.obstacles.some((item)=>!item.vehicle&&!item.cone&&overlaps(next,item))) {
     if (car.cooldown===0 && Math.abs(car.speed)>.28) {
@@ -179,8 +194,9 @@ export function driveStep(car, spec, input, world, level, dt) {
   const bumpPitch=Math.atan2(rearRise-frontRise,spec.base);
   car.pitch=damp(car.pitch,clamp((car.speed-oldSpeed)/dt*.008,-.10,.10)+bumpPitch,level.breakers ? 14 : 9,dt);
   car.roll = damp(car.roll,-angular*car.speed*.013,9,dt);
+  if(!level.gates?.[car.gate]&&level.pullUp&&Math.hypot(car.x-level.pullUp[0],car.z-level.pullUp[1])<1.65) car.staged=true;
   const check=parkingCheck(car,level);
-  const ready=!check.gate&&check.inside&&check.aligned&&check.stopped;
+  const ready=!check.gate&&!check.pullUp&&check.inside&&check.aligned&&check.stopped;
   car.hold=ready?car.hold+dt:0;
   return car.hold >= parkingHold;
 }
@@ -190,7 +206,7 @@ function breakerRise(breakers,x,z) {
     const [side,forward]=axes(bump.angle);
     const offset=[x-bump.x,z-bump.z];
     const depth=Math.abs(dot(offset,forward))/(bump.d/2+.18);
-    if(Math.abs(dot(offset,side))<bump.w/2&&depth<1) return .09*Math.cos(depth*Math.PI/2);
+    if(Math.abs(dot(offset,side))<bump.w/2&&depth<1) return bump.height*Math.cos(depth*Math.PI/2);
   }
   return 0;
 }

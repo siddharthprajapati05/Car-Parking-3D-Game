@@ -4,29 +4,31 @@ Parking Panic is a 3D browser game where you maneuver through driving courses an
 
 ## Gameplay and advanced courses
 
-All 30 levels are available from the **Levels** menu. Each run gives you three minutes. On courses with gates, drive between the cones in order, then straighten the car and come to a full stop inside the marked bay. Your coin reward increases with time remaining and lower vehicle damage.
+All 30 levels are available from the **Levels** menu. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. In levels 1–8, cone touches add damage. In later precision courses, a cone touch ends the run.
+
+A completed run can earn three goals for a clean run, a centered finish, and beating the displayed target time. Longer levels offer sectional practice from the mission panel or the session report. Practice runs do not award coins or goals.
 
 ### Metro Garage · Level 01
 
-The opening course has a base reward of **120 coins**. Follow the target arrow through the garage, then line up for the marked bay while leaving clearance around the columns.
+The opening course has a base reward of **120 coins**. Follow the target arrow to the wide nose-in training bay and come to a full stop inside the markings.
 
 ![Metro Garage from the chase camera, with the target bay ahead](docs/screenshots/gameplay.png)
 
 ### Storm Channel · Level 28
 
-**42 m · 8 gates · 2.33 m parking bay · 531 base coins.** This rainy city course includes a mid-course bridge. Line up with the cones before you enter each gate, especially as you approach the bridge.
+This rainy canal course includes a mid-course bridge and illuminated edge markers. Line up with the cones before crossing, then finish nose-in.
 
 ![Storm Channel in the rain](docs/screenshots/storm-channel.png)
 
 ### Terminal Final · Level 29
 
-**73 m · 14 gates · 2.32 m parking bay · 544 base coins.** This airport course starts with a bridge and has another mid-course. The overhead camera helps you see the cone lines and the clearance beside the car.
+Stop at the service crossing, negotiate the ramps, then pull up and reverse into the marked terminal bay. Use the overhead camera to check clearance.
 
 ![Overhead view of Terminal Final and its cone-marked route](docs/screenshots/terminal-final.png)
 
 ### Midnight Mastery · Level 30
 
-**81 m · 16 gates · 2.31 m parking bay · 557 base coins.** The final underground course combines a wet surface, an opening bridge, a final bridge, and three speed breakers. Use the headlights to pick out the cones and slow down before the speed breakers.
+The final underground course combines wet pavement, ramps, speed breakers, and a reverse bay. Use the headlights to pick out the cones, or practice the ramp, switchback, and reverse bay separately.
 
 ![Midnight Mastery underground course with headlights on](docs/screenshots/midnight-mastery.png)
 

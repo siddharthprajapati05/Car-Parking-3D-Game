@@ -71,7 +71,7 @@ progress::-moz-progress-bar{background:#fca96e;border-radius:3px}
 .gauge span{font-size:37px;line-height:.95;font-weight:750;letter-spacing:-.09em;font-variant-numeric:tabular-nums}
 .gauge small{font-size:8px;color:#a1bcc9;letter-spacing:.15em;margin-top:4px;font-weight:750}
 .gears{display:flex;gap:4px;margin-bottom:10px}
-.gears button{display:grid;place-items:center;border:1px solid #ffffff20;border-radius:4px;background:#1d2a36;font-size:10px;color:#a4b7c5;width:21px;height:22px;padding:0;font-weight:770}
+.gears span{display:grid;place-items:center;border:1px solid #ffffff20;border-radius:4px;background:#1d2a36;font-size:10px;color:#a4b7c5;width:21px;height:22px;padding:0;font-weight:770}
 .gears .selected{color:#102125;background:var(--accent);border-color:var(--accent)}
 .sensor>div{display:flex;gap:4px;margin-top:5px}
 .sensor i{background:#34505a;width:10px;height:4px;border-radius:2px}
@@ -88,10 +88,7 @@ kbd:last-of-type{margin-right:4px}
 .footer-actions svg{width:15px;height:15px}
 .quality{display:flex;align-items:center;border:1px solid #ffffff1d;border-radius:6px;padding-left:7px;background:#1a222d;height:30px}
 .quality select{background:transparent;border:0;cursor:pointer;padding:4px;color:#cad8e2;font-size:11px}
-.touch-controls{display:none;position:absolute;bottom:120px;left:12px;right:12px;justify-content:space-between}
-.touch-controls>div{display:flex;gap:6px}
-.touch-controls button,.car-switch button{height:46px;width:48px;border:1px solid #99c6d772;border-radius:8px;background:#132333e8;color:#e0f6fa;font-weight:740;font-size:23px;touch-action:none}
-.touch-controls button.active{color:#172932;background:var(--accent)}
+.car-switch button{height:46px;width:48px;border:1px solid #99c6d772;border-radius:8px;background:#132333e8;color:#e0f6fa;font-weight:740;font-size:23px;touch-action:none}
 .overlay,.loading{position:absolute;inset:0;background:#09121bb0;display:grid;place-items:center;z-index:4;padding:16px;overflow:auto}
 .loading{z-index:8;background:#111e29ed;align-content:center;gap:12px;color:#d8f3f4}
 .loading span{width:28px;height:28px;border:2px solid #355861;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
@@ -110,7 +107,10 @@ kbd:last-of-type{margin-right:4px}
 .level-option em{grid-column:2;grid-row:1/3;color:#f9c96c;font-size:12px;font-style:normal}
 .result{width:min(420px,100%)}
 .result p{color:#c0cfdb;font-size:14px;line-height:1.6;margin-bottom:18px}
-.result-actions{display:flex;justify-content:flex-end;gap:8px}
+.result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.run-goals{font-size:11px;line-height:1.35;color:#bbd0df;margin:0 0 8px}
+.mission #start-practice{margin-top:8px;width:100%}
+.driving .mission .run-goals,.driving .mission #start-practice{display:none}
 .subtle{min-height:41px;padding:0 14px;border:1px solid #b5deea46;border-radius:7px;background:#1d2e3a;font-size:12px;font-weight:790}
 .garage-info{position:absolute;left:32px;bottom:30px;padding:16px;border-radius:10px;width:220px}
 .garage-info h2{font-size:27px;letter-spacing:-.055em;margin:7px 0}
@@ -124,27 +124,23 @@ kbd:last-of-type{margin-right:4px}
 .swatch{min-width:24px;height:25px;border:1px solid #d1e3e45c;border-radius:5px;background:#243239;padding:0 4px;color:#e1eaed;font-size:9px}
 .swatch[aria-pressed=true]{outline:1px solid var(--accent);outline-offset:1px}
 @media(max-width:1050px){.view-name{bottom:132px}.mission{top:155px}}
-@media(pointer:coarse){.touch-controls{display:flex}.view-name{bottom:171px}.key-guide{display:none}.footer{justify-content:flex-end}}
 @media(max-width:730px){
   .topbar{height:57px;padding:0 9px;gap:4px}.brand{font-size:11px;gap:5px;letter-spacing:.04em}.brand-icon{width:25px;height:25px;font-size:17px;border-radius:5px}.brand small,.balance span{display:none}.nav{gap:2px}.nav button{padding:7px 5px;font-size:8px;gap:3px;letter-spacing:.04em}.nav svg{width:11px;height:11px}.balance{padding:5px;gap:3px;font-size:11px}.balance svg{width:12px;height:12px}
   #main{padding:5px 5px 0}#viewport{height:calc(100dvh - 101px);min-height:340px;border-radius:7px}.footer{min-height:37px}.key-guide{gap:5px;font-size:8px}.key-guide span:nth-child(n+3){display:none}
   .scene-heading{top:13px;left:14px}.tag{font-size:8px}.scene-heading h1{font-size:35px;margin:6px 0}.location{font-size:10px}.location svg{width:12px;height:12px}
   .mission{left:13px;top:94px;width:164px;padding:9px}.mission h2{font-size:14px}.mission p{font-size:10px;margin-top:6px}.mission-reward{margin:5px 0}.mission .primary{min-height:29px}.mission-icon{width:24px;height:24px}.mission .eyebrow{font-size:7px}
-  .view-controls{top:13px;right:13px;gap:4px}.icon-button{width:32px;height:32px}.view-name{right:13px;bottom:142px}.telemetry{bottom:9px;gap:4px}.cluster{padding:5px 6px;gap:7px;min-height:60px}.gauge{width:53px;height:53px}.gauge span{font-size:24px}.gauge small{font-size:6px}.gears{margin-bottom:6px;gap:2px}.gears button{width:16px;height:17px}.sensor i{width:7px}.sensor>div{gap:2px}
-  .stat{min-width:68px;min-height:42px;padding:5px;gap:4px}.stat span,.sensor span{font-size:6px}.stat strong{font-size:14px}.stat svg{width:12px;height:12px}.damage progress{width:52px}.touch-controls{bottom:81px}
+  .view-controls{top:13px;right:13px;gap:4px}.icon-button{width:32px;height:32px}.view-name{right:13px;bottom:142px}.telemetry{bottom:9px;gap:4px}.cluster{padding:5px 6px;gap:7px;min-height:60px}.gauge{width:53px;height:53px}.gauge span{font-size:24px}.gauge small{font-size:6px}.gears{margin-bottom:6px;gap:2px}.gears span{width:16px;height:17px}.sensor i{width:7px}.sensor>div{gap:2px}
+  .stat{min-width:68px;min-height:42px;padding:5px;gap:4px}.stat span,.sensor span{font-size:6px}.stat strong{font-size:14px}.stat svg{width:12px;height:12px}.damage progress{width:52px}
   .garage-info{left:12px;bottom:12px;width:144px;padding:8px}.garage-info h2{font-size:19px}.customize{top:auto;bottom:12px;right:10px;width:157px;padding:8px}.customize h2{font-size:14px}.swatch{min-width:18px;height:21px;padding:0 2px}.swatch-row{margin-top:6px}.swatch-row>span{margin-bottom:4px}#garage-ui .view-name{bottom:auto;top:14px;font-size:6px}
 }
 @media(max-height:520px) and (orientation:landscape){
   .topbar{height:43px}.brand small{display:none}.brand-icon{width:26px;height:26px;font-size:17px}.nav button{padding:5px 8px}
   #main{padding:4px 5px 0}#viewport{height:calc(100dvh - 79px);min-height:238px}.footer{min-height:30px}
-  .scene-heading{top:11px;left:13px}.scene-heading h1{font-size:27px;margin:4px 0}.location{font-size:9px}.mission{top:78px;left:13px;width:160px;padding:8px}.mission h2{font-size:13px}.mission p{font-size:9px;margin-top:5px}.mission-reward{margin:4px 0}.mission .primary{min-height:23px}.mission-icon{width:22px;height:22px}.view-controls{right:10px;top:10px}.view-name{display:none}.telemetry{bottom:6px}.touch-controls{bottom:8px;left:8px;right:8px}.touch-controls button{width:39px;height:35px}.overlay-card{padding:12px}.overlay h1{font-size:25px;margin:4px 0 8px}.level-option{padding:4px 8px}
+  .scene-heading{top:11px;left:13px}.scene-heading h1{font-size:27px;margin:4px 0}.location{font-size:9px}.mission{top:78px;left:13px;width:160px;padding:8px}.mission h2{font-size:13px}.mission p{font-size:9px;margin-top:5px}.mission-reward{margin:4px 0}.mission .primary{min-height:23px}.mission-icon{width:22px;height:22px}.view-controls{right:10px;top:10px}.view-name{display:none}.telemetry{bottom:6px}.overlay-card{padding:12px}.overlay h1{font-size:25px;margin:4px 0 8px}.level-option{padding:4px 8px}
 }
 
 .turn-left svg{transform:rotate(180deg)}
 #viewport:has(.overlay:not([hidden])){touch-action:pan-y}
-:root[data-input=desktop] .touch-controls{display:none}
-:root[data-input=touch] .touch-controls{display:flex}
-:root[data-input=touch] .key-guide{display:none}
 .bay-route{display:flex;align-items:center;gap:8px;margin-top:11px}
 .bay-arrow{color:var(--accent);width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;background:#59eadb16}
 .bay-arrow svg{width:17px;height:17px;transform:rotate(var(--bearing,-90deg))}
@@ -187,4 +183,129 @@ kbd:last-of-type{margin-right:4px}
   #garage-ui .garage-info{padding:9px}
   #garage-ui .garage-info h2{font-size:21px}
   .showroom-views{top:auto;bottom:7px}
+}
+
+/* Light shell and compact keyboard-driving HUD. */
+:root {
+  color-scheme:light;
+  color:#272523;
+  background:#f2efe8;
+  --accent:#b72e22;
+  --ink:#272523;
+  --muted:#635d56;
+  --border:#d9d2c5;
+  --paper:#fffdf7;
+  --light-border:#ddd5c8;
+  --hud-shadow:0 5px 18px #26201627,0 1px 3px #26201616;
+}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.topbar {
+  height:64px;
+  padding-inline:clamp(12px,2.6vw,38px);
+  background:var(--paper);
+  border-bottom:1px solid var(--light-border);
+}
+.brand{color:var(--ink)}
+.brand-icon{background:#af2b20;color:#fff8ed;border-radius:9px;box-shadow:none}
+.brand small{color:#6d655b}
+.nav button{color:#5e5750;border-radius:100px}
+.nav button[aria-current]{color:#98251c;background:#f6e7e0;border-color:#eac9be}
+.balance{background:#fff9ed;border-color:#e8dbc2;color:#453422;border-radius:100px}
+.balance span,.balance svg{color:#815418}
+#main{width:min(100%,1800px);padding:10px clamp(6px,1.35vw,22px) 0}
+#viewport{height:calc(100dvh - 119px);max-height:none;border:1px solid #c6b9a4;border-radius:12px;background:#ded8ca}
+.vignette{background:linear-gradient(0deg,#2420192d,transparent 24%,transparent 82%,#27201b21)}
+.glass,.overlay-card{background:#fffdf7f5;border-color:#d8cfbf;box-shadow:var(--hud-shadow)}
+#drive-ui select{pointer-events:auto}
+.drive-panel{position:absolute;top:18px;left:18px;width:min(286px,calc(100% - 92px));border-radius:12px;border-top:3px solid #b72e22;padding:13px 15px;color:var(--ink)}
+#drive-ui .scene-heading{position:static;text-shadow:none}
+#drive-ui .scene-heading h1{font-size:clamp(21px,2.35vw,34px);letter-spacing:-.055em;margin:6px 0}
+.tag,.location svg{color:#a52a20}
+.tag i{box-shadow:none}
+.location,.eyebrow,.mission p{color:#686158}
+#drive-ui .mission{position:static;width:auto;padding:0}
+.bay-route{border-top:1px solid #dfd7cb;padding-top:9px;margin-top:9px}
+.bay-arrow{color:#9b271e;background:#f3e5da}
+.mission .bay-route p{font-size:11px}
+.mission-reward{display:none}
+.mission .run-goals{font-size:10px;margin:8px 0 0}
+.parking-hold{background:#eadcd3}
+.parking-hold::-webkit-progress-bar{background:#eadcd3}
+.view-controls{top:18px;right:18px;gap:6px}
+#drive-ui .view-controls .icon-button{width:40px;height:38px;background:#282726e8;color:#fffaf1;border:1px solid #4d4640;border-radius:9px;box-shadow:0 2px 5px #28242138}
+#drive-ui .view-controls .icon-button:hover,#drive-ui .view-controls .icon-button[aria-pressed=true]{background:#43332e;border-color:#f1ac8f;color:#ffd9c7}
+#drive-ui #start{background:#a92a20;border-color:#e18571}
+#drive-ui #start svg{stroke-width:2.4}
+#drive-ui .view-name{right:18px;bottom:18px;background:#282726e8;border-color:#5c5348;color:#fff9ec}
+#drive-ui .view-name svg{color:#f3bca6}
+.telemetry{bottom:18px;gap:6px;color:var(--ink)}
+.stat{min-width:100px;min-height:49px;border-radius:9px}
+.stat svg{color:#9e2a20}
+.stat span,.sensor span{color:#6e655c}
+.cluster{border-radius:12px;gap:10px;padding:5px 10px 5px 6px;min-height:62px}
+.gauge{width:61px;height:61px;background:conic-gradient(from 222deg,#be3325 var(--speed),#e7d4c5 var(--speed) 275deg,transparent 275deg)}
+.gauge:before{background:#fffaf0}
+.gauge span{font-size:30px}
+.gauge small{color:#62584d}
+.gears{margin-bottom:6px}
+.gears span{background:#f1e9dc;border-color:#e5dbcc;color:#665d50}
+.gears .selected{background:#a92a20;color:#fffaf0;border-color:#a92a20}
+.sensor i{background:#d8cbbd}
+.sensor .clear{background:#4f7955}
+.sensor .near{background:#c47c21}
+.sensor .danger{background:#be392c}
+.damage progress,.damage progress::-webkit-progress-bar{background:#e9ddce}
+.damage progress::-webkit-progress-value{background:#bd3527}
+.damage progress::-moz-progress-bar{background:#bd3527}
+.bay-marker{color:#fff9ed;text-shadow:none}
+.bay-marker b,.bay-marker span{background:#292723eb;border-color:#fff2dc;box-shadow:none}
+.bay-marker b{border-top-color:#df7a5d}
+.bay-marker:after{border-top-color:#292723}
+.footer{min-height:43px}
+.key-guide,.footer-actions{color:#5e564c;gap:11px}
+kbd{background:#fffdf7;color:#3f3b35;border-color:#d9d1c4}
+.footer-actions .icon-button,.quality{background:var(--paper);color:#53463e;border-color:#ded4c5}
+.quality select{color:#4a4138}
+.primary{background:#ad2b20;color:#fffaf0;border-color:#ad2b20}
+.primary:hover{background:#92251c}
+.overlay{background:#29231d65}
+.overlay-card{color:var(--ink)}
+.level-option{background:#faf5ea;color:#332b24;border-color:#e2d5c3}
+.level-option span,.result p{color:#60554a}
+.level-option em{color:#85501b}
+.level-option[aria-current=true]{border-color:#b72e22;background:#f6e5de}
+.subtle{background:#f4ede0;border-color:#ded0bc;color:#382d26}
+#garage-ui .garage-info,#garage-ui .customize{background:#fffdf7f5;border-color:#ddd5c8;color:var(--ink)}
+.vehicle-specs{border-color:#e3d9cb}
+.vehicle-specs dt,.vehicle-specs dd,.swatch-row>span{color:#5c4f45}
+#car-picker,.car-switch button{background:#f4ede3;color:#443a32;border-color:#d9cdbf}
+.showroom-views button{color:#5e5147}
+.showroom-views button[aria-pressed=true]{background:#f4e2d8;border-color:#d9ab99;color:#98251c}
+.loading{background:#f7f2e5f5;color:#4f3c2f}
+.loading span{border-color:#d8ccba;border-top-color:#b72e22}
+@media(max-width:760px){
+  .topbar{height:48px}
+  #main{padding-top:4px}
+  #viewport{height:calc(100dvh - 96px);border-radius:8px}
+  .drive-panel{top:9px;left:9px;padding:8px 10px;width:min(224px,calc(100% - 65px))}
+  #drive-ui .scene-heading h1{margin:4px 0}
+  .view-controls{right:9px;top:9px;gap:4px}
+  #drive-ui .view-controls .icon-button{width:34px;height:32px}
+  #drive-ui .view-name{right:9px;bottom:87px}
+  .telemetry{bottom:7px;gap:4px}
+  .stat{min-width:67px;min-height:42px}
+  .cluster{padding:4px 6px;min-height:54px}
+  .gauge{width:47px;height:47px}
+  .gauge span{font-size:23px}
+  .footer{min-height:39px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .topbar{height:42px}
+  #main{padding-top:4px}
+  #viewport{height:calc(100dvh - 79px)}
+  .drive-panel{top:7px;left:7px;width:205px;padding:6px 8px}
+  #drive-ui .scene-heading h1{font-size:20px}
+  #drive-ui .view-controls .icon-button{width:34px;height:30px}
+  .telemetry{bottom:6px}
+  .footer{min-height:30px}
 }
