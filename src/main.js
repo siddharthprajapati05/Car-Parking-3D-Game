@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { cars, carIds, paintColors, glowColors, restoreGarage } from './cars.js';
-import { baySize, levels, lotHalfDepth, roadHeight, tollWait } from './levels.js';
+import { baySize, levels, lotHalfDepth, roadHeight, tollWait, furthestUnlockedLevel, resumeLevel } from './levels.js';
 import { parkingManeuvers } from './level-designs.js';
 import { createDrive, driveStep, clearance, parkingCheck, parkingHold, practiceDrillResult } from './driving.js';
 import { makeWorld, makeStudio, studioReflection, disposeWorld, loadConcreteTexture, updateStopSignal, updateTollGate } from './world.js';
@@ -241,6 +241,7 @@ async function openGarage(change=false) {
 }
 
 function startLevel(index) {
+  if(!levels[index]||index>furthestUnlockedLevel(data.completed)) return;
   levelIndex=index;
   data.lastLevel=index;
   persist();
@@ -249,15 +250,18 @@ function startLevel(index) {
 
 function renderLevelList() {
   const list=ui['level-list'];
-  ui['level-count'].textContent=`ALL ${levels.length} LEVELS UNLOCKED`;
+  const unlocked=furthestUnlockedLevel(data.completed);
+  ui['level-count'].textContent=`${unlocked+1} OF ${levels.length} LEVELS UNLOCKED`;
   const chapters=new Map([[0,'Parking basics'],[6,'Technical routes'],[14,'Advanced courses'],[22,'Expert courses']]);
-  const resume=levels[data.lastLevel]?data.lastLevel:levelIndex;
+  const resume=resumeLevel(data.lastLevel,data.completed);
   ui['continue-level'].textContent=`Continue · Level ${resume+1}`;
   ui['continue-level'].onclick=()=>startLevel(resume);
   let current;
   list.replaceChildren(...levels.flatMap((item,index)=>{
     const button=document.createElement('button');
     button.className='level-option';
+    const locked=index>unlocked;
+    button.disabled=locked;
     if(index===resume) {
       button.setAttribute('aria-current','true');
       current=button;
@@ -269,10 +273,10 @@ function renderLevelList() {
     const course=item.course?`${Math.round(item.course.length)} m · ${feature}`:item.place;
     detail.textContent=`${parkingManeuvers[item.maneuver].label} · ${course}${item.tollGate===undefined?'':' · Toll gate'} · ${formatTime(item.time)}`;
     const prize=document.createElement('em');
-    prize.textContent=data.completed[index] ? 'Best  '+data.completed[index]+' coins'+(data.medals?.[index]?` · ${data.medals[index]}/3 goals`:'') : '+'+item.reward+' coins';
+    prize.textContent=locked?`Clear Level ${index}`:data.completed?.[index]?'Best '+data.completed[index]+' coins'+(data.medals?.[index]?` · ${data.medals[index]}/3 goals`:''):'+'+item.reward+' coins';
     button.append(name,detail,prize);
     const record=data.records?.[index];
-    if(record) {
+    if(record&&!locked) {
       const records=document.createElement('span');
       records.className='level-records';
       const time=(seconds)=>`${formatTime(Math.floor(seconds))}.${Math.floor(seconds*10)%10}`;
@@ -433,7 +437,7 @@ function finish(won,drillResult) {
   if(collision) ui['impact-marker'].lastElementChild.textContent=drive.impact.label;
   ui['result-title'].textContent=drill?(won?'Bridge turn cleared':drillResult==='hit'?'Bridge drill interrupted':'Time expired'):won?(practiceSection?'Practice complete':'Parked successfully'):contact?(contact==='cone'?'Cone hit':'Vehicle contact'):drive.damage>=100?'Vehicle disabled':'Time expired';
   ui['next-level'].hidden=!won||practiceSection;
-  ui['next-level'].firstChild.textContent=levelIndex===levels.length-1?'All levels ':'Next location ';
+  ui['next-level'].firstChild.textContent=levelIndex===levels.length-1?'All levels ':`Play Level ${levelIndex+2} `;
   if(drill) {
     const hit=drive.railImpact;
     ui['result-detail'].textContent=won?`Clean exit in ${(practiceSection.time-countdown).toFixed(1)} s. Press R to run it again.`:
@@ -454,6 +458,7 @@ function finish(won,drillResult) {
     const onTime=level().time-countdown<=targetTime;
     const goals=Number(clean)+Number(centered)+Number(onTime);
     data.coins+=points;
+    data.completed??={};
     data.completed[levelIndex]=Math.max(points,data.completed[levelIndex]??0);
     data.medals??={};
     data.medals[levelIndex]=Math.max(goals,data.medals[levelIndex]??0);
@@ -837,7 +842,7 @@ async function boot() {
       mute(sdk.game.settings);
       sdk.game.addSettingsChangeListener?.(mute);
     }
-    loadSave(sdk); levelIndex=levels[data.lastLevel]?data.lastLevel:0; showroomIndex=data.selected;
+    loadSave(sdk); levelIndex=resumeLevel(data.lastLevel,data.completed); showroomIndex=data.selected;
     ui.quality.value=qualities.includes(data.quality)?data.quality:defaultQuality;
     booted=true; updateSize(); showAudio(); persist();
     openDrive(); requestAnimationFrame(animate);

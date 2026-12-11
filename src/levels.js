@@ -314,6 +314,18 @@ export function surfaceHeight(level,z) {
   return grade.at(-1)[1];
 }
 
+export function furthestUnlockedLevel(completed) {
+  let index=0;
+  while(index<levels.length-1&&completed?.[index]>0) index++;
+  return index;
+}
+
+export function resumeLevel(lastLevel,completed) {
+  const unlocked=furthestUnlockedLevel(completed);
+  if(!Number.isInteger(lastLevel)||lastLevel<0||lastLevel>unlocked) return unlocked;
+  return lastLevel+1===unlocked&&completed?.[lastLevel]>0?unlocked:lastLevel;
+}
+
 export function surfaceSlope(level,z,span=.8) {
   return (surfaceHeight(level,z+span)-surfaceHeight(level,z-span))/(2*span);
 }

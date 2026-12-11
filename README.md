@@ -4,7 +4,7 @@ Parking Panic is a 3D browser game where you maneuver through driving courses an
 
 ## Gameplay and advanced courses
 
-All 30 levels are available from the **Levels** menu. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. Hitting a cone ends the run.
+The **Levels** menu shows all 30 levels. New players start at Level 1 and unlock the next level by completing a scored run. Practice does not unlock levels. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. Hitting a cone ends the run.
 
 A completed run can earn three goals for a clean run, a centered finish, and beating the displayed target time. Longer levels offer sectional practice from the mission panel or the session report. Practice runs do not award coins or goals.
 
@@ -66,6 +66,10 @@ npm run dev
 ```
 
 Open the local URL shown in the terminal.
+
+## Deploy on Vercel
+
+Import the Git repository in Vercel and use the **Vite** framework preset. Select the folder containing this `package.json` if the game is in a subfolder. The build command is `npm run build` and the output directory is `dist`. The standalone game needs no environment variables or backend. Player progress is saved in the browser for the deployment's URL.
 
 ## Keyboard controls
 
