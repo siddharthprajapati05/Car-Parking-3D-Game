@@ -482,7 +482,10 @@ function finish(won,drillResult) {
   ui['retry-bridge'].textContent=drill?'Retry drill':'Practice bridge exit';
   ui['retry-bridge'].className=drill?'primary':'subtle';
   showPracticeOptions(ui['practice-section']);
-  ui['result-ui'].hidden=false; (drill?ui['retry-bridge']:ui.retry).focus(); updateHud();
+  ui['result-ui'].hidden=false;
+  const defaultAction=!ui['next-level'].hidden?ui['next-level']:drill?ui['retry-bridge']:ui.retry;
+  defaultAction.focus();
+  updateHud();
 }
 
 function collisionReview() {
