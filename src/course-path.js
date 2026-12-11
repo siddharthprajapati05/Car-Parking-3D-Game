@@ -40,7 +40,7 @@ export function buildCourse(points, radius, width, difficulty = 0) {
     const lead=index===0?1.8:.45;
     const runout=index===legs.length-1?5.8:.45;
     const available=length-lead-runout;
-    const waves=Math.max(0,Math.min(2+Math.floor(difficulty*2),Math.floor(available/minimumSpan)));
+    const waves=difficulty>0?Math.max(0,Math.min(2+Math.floor(difficulty*2),Math.floor(available/minimumSpan))):0;
     const span=waves>0?available/waves:0;
     const amplitude=Math.min(maxOffset,span**2/(2*Math.PI**2*radius*1.14));
     let peak=-1;

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import { baySize, roadSlope } from './levels.js';
+import { baySize, roadSlope, tollWait } from './levels.js';
 
 const { clamp, damp } = MathUtils;
 const axes = (angle) => [[Math.cos(angle), -Math.sin(angle)], [Math.sin(angle), Math.cos(angle)]];
@@ -11,6 +11,7 @@ export function parkingCheck(car, level) {
   const [side,front] = axes(angle);
   const offset = [car.x-x,car.z-z];
   const gate=level.gates?.[car.gate];
+  const toll=gate&&car.gate===level.tollGate&&car.tollHold<tollWait;
   const target=gate?[car.x-gate[0],car.z-gate[1]]:offset;
   const distance = Math.hypot(...target);
   const [carSide,carFront] = axes(car.angle);
@@ -25,7 +26,7 @@ export function parkingCheck(car, level) {
     lengthOffset+length <= baySize.length/2+.04;
   const aligned = alignment <= Math.PI/8;
   const stopped = Math.abs(car.speed) <= .32;
-  return {distance,heading,inside,aligned,stopped,gate,
+  return {distance,heading,inside,aligned,stopped,gate,toll,
     near:!gate&&sideOffset < baySize.width && lengthOffset < baySize.length*.8};
 }
 
@@ -80,7 +81,7 @@ export function wheelSteering(spec,steer,index) {
 export function createDrive(spec, level) {
   return { x:level.start[0], z:level.start[1], angle:level.start[2]+Math.PI, w:spec.width,
     d:spec.length, footprint:spec.footprint, wheelTravel:spec.track?[0,0,0,0]:undefined, speed:0, steer:0, gear:'D', shift:null, damage:0, pitch:0, roll:0,
-    travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0 };
+    travel:0, cooldown:0, brake:false, slip:0, hit:0, hold:0, bump:0, contact:null, gate:0, tollHold:0 };
 }
 
 export function driveStep(car, spec, input, world, level, dt) {
@@ -119,6 +120,21 @@ export function driveStep(car, spec, input, world, level, dt) {
   const mid = car.angle + change/2;
   const next = { ...car, x:car.x+Math.sin(mid)*car.speed*dt,
     z:car.z+Math.cos(mid)*car.speed*dt, angle:car.angle+change };
+  const gate=level.gates?.[car.gate];
+  if(gate&&car.gate===level.tollGate&&car.tollHold<tollWait) {
+    const [x,z,width,angle]=gate;
+    const [side,forward]=axes(angle);
+    const offset=[car.x-x,car.z-z];
+    const depth=dot(offset,forward);
+    const inStopZone=depth>=-1.6&&depth<=0&&Math.abs(dot(offset,side))<=width/2;
+    const stationary=Math.abs(car.speed)<=.08&&!throttle;
+    car.tollHold=inStopZone&&stationary?Math.min(tollWait,car.tollHold+dt):0;
+    if(tollWait-car.tollHold<1e-9) car.tollHold=tollWait;
+    if(car.tollHold<tollWait&&depth<=0&&dot([next.x-x,next.z-z],forward)>0) {
+      next.x=car.x; next.z=car.z; next.angle=car.angle;
+      car.speed=0;
+    }
+  }
   car.hit=0; car.cooldown=Math.max(0,car.cooldown-dt);
   const contact=world.obstacles.find((item)=>(item.vehicle||item.cone)&&overlaps(next,item));
   if (contact) {
@@ -136,7 +152,6 @@ export function driveStep(car, spec, input, world, level, dt) {
     }
     car.speed *= -.22;
   } else {
-    const gate=level.gates?.[car.gate];
     if(crossesGate(car,next,gate)) car.gate++;
     car.x=next.x; car.z=next.z; car.angle=next.angle;
     car.travel += car.speed*dt;

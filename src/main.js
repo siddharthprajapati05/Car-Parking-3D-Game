@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { cars, carIds, paintColors, glowColors, restoreGarage } from './cars.js';
-import { levels, roadHeight } from './levels.js';
+import { levels, roadHeight, tollWait } from './levels.js';
 import { createDrive, driveStep, clearance, parkingCheck, parkingHold } from './driving.js';
-import { makeWorld, makeStudio, studioReflection, disposeWorld, loadSurfaces } from './world.js';
+import { makeWorld, makeStudio, studioReflection, disposeWorld, loadSurfaces, updateTollGate } from './world.js';
 import { makeVehicle, makeTraffic, customize, poseVehicle, placeOnRoad, removeVehicle } from './vehicles.js';
 import { DriveAudio } from './audio.js';
 import { connectPlatform, gameplay } from './platform.js';
@@ -231,7 +231,7 @@ function renderLevelList() {
     const bridgeLabel=item.bridges?.length>1?`${item.bridges.length} bridges`:item.bridges?.[0].label;
     const feature=bridgeLabel??(item.breakers?'Speed breakers':`${item.gates?.length} gates`);
     const course=item.course?`${Math.round(item.course.length)} m · ${feature}`:item.place;
-    detail.textContent=`${course} · ${item.time/60} min`;
+    detail.textContent=`${course}${item.tollGate===undefined?'':' · Toll gate'} · ${item.time/60} min`;
     const prize=document.createElement('em');
     prize.textContent=data.completed[index] ? 'Best  '+data.completed[index]+' coins' : '+'+item.reward+' coins';
     button.append(name,detail,prize);
@@ -317,20 +317,23 @@ function updateHud() {
   const lit=nearest<3 ? Math.min(7,Math.ceil((3.1-nearest)*2.4)) : 0;
   sensorBars.forEach((bar,i)=>bar.className=Math.abs(i-3)*2 < lit ? (nearest<.72?'danger':nearest<1.6?'near':'clear'):'');
   const check=parkingCheck(drive,level());
-  const state=check.gate?'gate':
+  const state=check.toll?'toll':check.gate?'gate':
     check.inside&&check.aligned?(check.stopped?'hold':'stop'):check.near?'align':'route';
   ui['bay-arrow'].style.setProperty('--bearing',`${check.heading-Math.PI/2}rad`);
-  const target=check.gate?`Gate ${drive.gate+1}/${level().gates.length}`:'Target bay';
+  const target=check.toll?'Toll gate':check.gate?`Gate ${drive.gate+1}/${level().gates.length}`:'Target bay';
   ui['bay-distance'].textContent=state==='hold'?'✓ Parking check':`${target} · ${Math.round(check.distance)} m`;
   ui['bay-check'].textContent={
     hold:'Hold still to confirm',
     stop:'Stop completely in the bay',
+    toll:drive.tollHold>0?`Hold still for ${(tollWait-drive.tollHold).toFixed(1)} s`:`Stop in front of the toll gate for ${tollWait} s`,
     gate:'Follow the arrows between the cones.',
     align:level().gates?'Drive straight between the bay lines':'Fit between the lines and straighten',
     route:level().gates?'Drive straight into the marked bay':'Follow the arrow to the marked bay',
   }[state];
-  ui['parking-hold'].hidden=state!=='hold';
-  ui['parking-hold'].value=drive.hold/parkingHold;
+  const progress=ui['parking-hold'];
+  progress.hidden=state!=='hold'&&!(check.toll&&drive.tollHold>0);
+  progress.setAttribute('aria-label',check.toll?'Toll stop progress':'Parking check progress');
+  progress.value=check.toll?drive.tollHold/tollWait:drive.hold/parkingHold;
   ui['view-name'].lastElementChild.textContent=names[cameraMode].toUpperCase();
 }
 
@@ -358,7 +361,7 @@ function updateBayMarker() {
   const gate=level().gates?.[drive.gate];
   const [x,z]=gate??level().bay;
   marker.firstElementChild.textContent=gate?drive.gate+1:'P';
-  marker.lastElementChild.textContent=gate?'CONE GATE':'TARGET BAY';
+  marker.lastElementChild.textContent=gate?(drive.gate===level().tollGate?'TOLL GATE':'CONE GATE'):'TARGET BAY';
   markerPosition.set(x,1.5+roadHeight(level(),x,z),z).project(camera);
   const {x:screenX,y:screenY,z:depth}=markerPosition;
   const visible=depth>-1&&depth<1&&Math.abs(screenX)<.82&&Math.abs(screenY)<.78;
@@ -618,6 +621,7 @@ function animate(now) {
   const renderDt=Math.min(.09,lastRender?(now-lastRender)/1000:dt);
   lastRender=now;
   if(scenePage==='drive') {
+    updateTollGate(world,drive.tollHold,renderDt);
     poseVehicle(vehicle,drive,{headlights,indicator,level:level()});
     projectionLights.visible=headlights && ui.quality.value!=='Low';
     if(now-previousHud>95) {

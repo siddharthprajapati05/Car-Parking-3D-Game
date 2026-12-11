@@ -1,7 +1,7 @@
 import { conePosition } from './course-path.js';
 import { trafficCarIds } from './cars.js';
 import * as T from 'three';
-import { baySize, surfaceHeight, surfaceSlope, roadHeight, roadSlope } from './levels.js';
+import { baySize, surfaceHeight, surfaceSlope, roadHeight, roadSlope, tollArmOffset, tollWait } from './levels.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function studioReflection(renderer) {
@@ -140,14 +140,18 @@ function speedBreakers(root,level,yellow,black) {
   batchBoxes(group);
 }
 
-function sign(root, label, sub, x,y,z, angle = 0, width = 3.6) {
-  const canvas = document.createElement('canvas');
-  canvas.width=768; canvas.height=192;
+function paintSign(canvas,label,sub) {
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='#102633'; ctx.fillRect(0,0,768,192);
   ctx.fillStyle='#3ed3d7'; ctx.fillRect(0,0,11,192);
   ctx.fillStyle='#e8f2f4'; ctx.font='bold 68px system-ui'; ctx.fillText(label,42,90,683);
   ctx.fillStyle='#a5c6cc'; ctx.font='30px system-ui'; ctx.fillText(sub,45,141,677);
+}
+
+function sign(root, label, sub, x,y,z, angle = 0, width = 3.6) {
+  const canvas = document.createElement('canvas');
+  canvas.width=768; canvas.height=192;
+  paintSign(canvas,label,sub);
   const map=new T.CanvasTexture(canvas); map.colorSpace=T.SRGBColorSpace;
   const mesh=new T.Mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
   mesh.position.set(x,y,z); mesh.rotation.y=angle; root.add(mesh);
@@ -326,10 +330,15 @@ export function makeWorld(scene, level, quality, maps) {
   }
   sign(root,'P','VISITOR PARKING',12.5,1.62,-11.45,0,1.45);
   box(root,trim,12.5,.68,-11.53,.063,1.35,.063);
+  let tollArm, tollSign;
   if (level.course) {
     const {samples,length}=level.course;
     const cones=[];
+    const tollGate=level.gates[level.tollGate];
+    const tollDistance=tollGate&&samples.find(({x,z})=>x===tollGate[0]&&z===tollGate[1]).distance;
+    const tollPassage=tollGate?samples.filter(({distance})=>distance>=tollDistance-5&&distance<=tollDistance+10):[];
     function coneAt(x,z) {
+      if(tollPassage.some((point)=>Math.hypot(x-point.x,z-point.z)<2.6)) return;
       if(cones.some(([cx,cz])=>(cx-x)**2+(cz-z)**2<.27**2)) return;
       cones.push([x,z]);
       obstacles.push({x,z,w:.44,d:.44,angle:0,cone:true});
@@ -345,18 +354,56 @@ export function makeWorld(scene, level, quality, maps) {
         nextArrow+=5.5;
       }
       if(point.distance<nextCone||point.distance>length-3) continue;
-      nextCone+=1.02;
+      nextCone+=level.coneSpacing??1.02;
       for(const side of [-1,1]) coneAt(...conePosition(samples,index,point.width,side));
     }
-    for(const [x,z,gateWidth,heading] of level.gates) {
+    for(const [index,[x,z,gateWidth,heading]] of level.gates.entries()) {
       const cosine=Math.cos(heading), sine=Math.sin(heading);
       const sampleIndex=samples.findIndex((point)=>point.x===x&&point.z===z);
       for(const side of [-1,1]) coneAt(...conePosition(samples,sampleIndex,gateWidth,side));
+      const toll=index===level.tollGate;
       for(let side=-gateWidth/2+.38;side<gateWidth/2-.3;side+=.65) {
         const px=x+cosine*side,pz=z-sine*side;
-        const dash=line(root,teal,px,pz,.41,.093,.027+roadHeight(level,px,pz));
+        const dash=line(root,toll?white:teal,px,pz,toll ? .65 : .41,toll ? .23 : .093,.027+roadHeight(level,px,pz));
         dash.rotation.y=heading;
         dash.userData.onRoad=true;
+      }
+      if(toll) {
+        const portal=new T.Group();
+        const px=x+sine*tollArmOffset,pz=z+cosine*tollArmOffset;
+        const road=roadHeight(level,px,pz);
+        portal.position.set(px,road,pz);
+        portal.rotation.y=heading;
+        portal.userData.onRoad=true;
+        root.add(portal);
+        const post=gateWidth/2+.34;
+        for(const side of [-1,1]) {
+          const ground=roadHeight(level,px+cosine*side*post,pz-sine*side*post)-road;
+          box(portal,concrete,side*post,ground+.22,0,.66,.44,.85);
+          box(portal,trim,side*post,(ground+3.18)/2,0,.32,3.18-ground,.46);
+        }
+        box(portal,trim,0,3.19,0,2*post+.85,.42,1.35);
+        const boothSide=px*cosine-pz*sine>0?-1:1;
+        box(portal,glazing,boothSide*(post+.66),1.01,0,1.18,2.30,1.52);
+        box(portal,trim,boothSide*(post+.66),2.23,0,1.32,.17,1.67);
+        tollSign=sign(portal,`WAIT FOR ${tollWait} SECONDS`,`${tollWait} s`,0,3.18,-.70,Math.PI,4.25);
+        tollSign.material.side=T.FrontSide;
+        // Share the countdown texture across the approach, exit, and overhead faces.
+        const exitSign=tollSign.clone();
+        exitSign.position.z=.70;
+        exitSign.rotation.set(0,0,0);
+        const overheadSign=tollSign.clone();
+        overheadSign.position.set(0,3.41,0);
+        overheadSign.rotation.set(-Math.PI/2,0,Math.PI);
+        portal.add(exitSign,overheadSign);
+        tollArm=new T.Group();
+        tollArm.position.set(-post,1.08,-.37);
+        portal.add(tollArm);
+        const red=mat(0xe22b36,.42);
+        const span=2*post-.12;
+        for(let segment=0;segment<9;segment++) {
+          box(tollArm,segment%2?white:red,span*(segment+.5)/9,0,0,span/9,.14,.14);
+        }
       }
     }
     const orange=mat(0xf56321,.59);
@@ -501,7 +548,20 @@ export function makeWorld(scene, level, quality, maps) {
   batchBoxes(root);
   batchBoxes(roof);
   batchBoxes(bay);
-  return { root, roof, backdrop, obstacles, parked:traffic, bay, teal, bump: {x:-11.75,z:-2,w:2.8,d:.41}, wetPatches };
+  return { root, roof, backdrop, obstacles, parked:traffic, bay, teal, tollArm, tollSign, bump: {x:-11.75,z:-2,w:2.8,d:.41}, wetPatches };
+}
+
+export function updateTollGate(world,hold,dt) {
+  const {tollArm,tollSign}=world;
+  if(!tollArm) return;
+  const remaining=Math.ceil(Math.max(0,tollWait-hold)*10)/10;
+  const open=remaining===0;
+  tollArm.position.y=open?T.MathUtils.damp(tollArm.position.y,2.70,12,dt):1.08;
+  if(tollSign.userData.remaining===remaining) return;
+  tollSign.userData.remaining=remaining;
+  const map=tollSign.material.map;
+  paintSign(map.image,open?'GATE OPEN':`WAIT FOR ${tollWait} SECONDS`,open?'DRIVE THROUGH':`${remaining.toFixed(1)} s REMAINING`);
+  map.needsUpdate=true;
 }
 
 export function makeStudio(scene) {

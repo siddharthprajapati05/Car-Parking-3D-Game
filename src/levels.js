@@ -27,9 +27,9 @@ const districts = [
 
 // The location list stays fixed while each course gets its own route through the lot.
 const routes = [
-  [[-10,17],[-10,-6],[3,-6],[9,-15]],
-  [[-10,15],[-10,-12],[10,-12],[10,7]],
-  [[10,16],[10,-13],[-10,-13],[-10,10]],
+  [[-10,15],[-10,-10]],
+  [[-10,15],[-10,-7],[9,-7]],
+  [[10,15],[10,-10],[-10,-10],[-10,2]],
   [[-10,15],[-10,-13],[10,-13],[10,15]],
   [[-10,5],[-10,-14],[10,-14],[10,14],[-7,14]],
   [[-9,17],[-9,0],[2,-6],[9,-15]],
@@ -77,30 +77,61 @@ for(const [index,name] of names.entries()) {
   levels.push({...district,name,reward:245+index*13,grade});
 }
 
+const introductoryCourses = [
+  { width:5.6, difficulty:0, radius:8, bayWidth:3.6, coneSpacing:3.2 },
+  { width:5.2, difficulty:0, radius:9, bayWidth:3.4, coneSpacing:2.7 },
+  { width:4.8, difficulty:.28, radius:8, bayWidth:3.2, coneSpacing:2.1 },
+];
+
+const harderLevels=new Set([17,18,19,20,21,24,25]);
+const tollLevels=new Set([2,3,5,...harderLevels]);
+export const tollWait=3;
+export const tollArmOffset=3.1;
+
 for(const [index,points] of routes.entries()) {
   const level=levels[index+1];
-  const opening=index<=8?4.20-index*.06125:3.71-(index-8)*.028;
-  const difficulty=index<=8?.64+index*.045:1+(index-8)*.025;
-  const radius=level.wet?8.9-Math.min(1.65,difficulty)*.66:7.5-Math.min(1.65,difficulty)*.53;
+  const intro=introductoryCourses[index];
+  const harder=harderLevels.has(index+2);
+  const opening=(intro?.width??(index<=8?4.20-index*.06125:3.71-(index-8)*.028))-(harder ? .18 : 0);
+  const difficulty=(intro?.difficulty??(index<=8?.64+index*.045:1+(index-8)*.025))+(harder ? .24 : 0);
+  const radius=intro?.radius??(level.wet?8.9-Math.min(1.65,difficulty)*.66:7.5-Math.min(1.65,difficulty)*.53);
   const course=buildCourse(points,radius,opening,difficulty);
   const start=course.samples[0], end=course.samples.at(-1);
   const startHeading=Math.atan2(start.dx,start.dz);
   const endHeading=Math.atan2(end.dx,end.dz);
   level.course=course;
   level.gates=course.gates;
+  if(tollLevels.has(index+2)) {
+    level.tollGate=0;
+    const [x,z,width]=level.gates[0];
+    const distance=course.samples.find((point)=>point.x===x&&point.z===z).distance;
+    const openingWidth=width*2;
+    for(const point of course.samples) {
+      const along=point.distance-distance;
+      const taper=Math.max(0,Math.min(1,(along+6)/3,(12-along)/4));
+      point.width+=Math.max(0,openingWidth-point.width)*taper;
+    }
+    for(const gate of level.gates) {
+      const sample=course.samples.find((point)=>point.x===gate[0]&&point.z===gate[1]);
+      if(sample.distance<=distance+8) gate[2]=Math.max(gate[2],openingWidth);
+    }
+  }
   level.start=[start.x,start.z,startHeading-Math.PI];
   level.bay=[end.x,end.z,endHeading+Math.PI];
-  level.bayWidth=index<=8?2.76-index*.02625:2.55-(index-8)*.012;
+  level.bayWidth=intro?.bayWidth??(index<=8?2.76-index*.02625:2.55-(index-8)*.012);
+  if(harder) level.bayWidth-=.10;
+  if(intro) level.coneSpacing=intro.coneSpacing;
   level.replaceTraffic=true;
   // From behind the adjacent cars the aisle stays wide until the very last meters.
+  const parkingClearance=intro?2.75+(intro.bayWidth-2.76)/2:2.75;
   level.traffic=[-1,1].map((side,i)=>[
-    end.x+end.dz*side*2.75+end.dx*.3,end.z-end.dx*side*2.75+end.dz*.3,
+    end.x+end.dz*side*parkingClearance+end.dx*.3,end.z-end.dx*side*parkingClearance+end.dz*.3,
     endHeading+i*Math.PI,trafficCarIds[(index+i*2)%trafficCarIds.length],
   ]);
 }
 
 const breakerLocations=new Map([
-  [3,[.22]],[7,[.20,.65]],[10,[.48]],[13,[.24,.73]],[17,[.45]],
+  [7,[.20,.65]],[10,[.48]],[13,[.24,.73]],[17,[.45]],
   [21,[.22,.64]],[24,[.33,.72]],[27,[.20,.54,.80]],[30,[.18,.51,.76]],
 ]);
 
@@ -127,8 +158,10 @@ function placeBridge(level,[segment,label]) {
   const length=Math.min(17.5,available);
   const slack=available-length;
   const inset=startInset+slack*(label==='Opening bridge'?0:label==='Final bridge'?1:.5);
+  const toll=level.gates?.[level.tollGate];
+  const width=segment===0&&toll?Math.max(level.course.width+2.95,toll[2]+1.1):level.course.width+2.95;
   return {x:straight.x+straight.dx*inset,z:straight.z+straight.dz*inset,
-    dx:straight.dx,dz:straight.dz,length,width:level.course.width+2.95,
+    dx:straight.dx,dz:straight.dz,length,width,
     height:Math.min(1.42,length*.095),label};
 }
 
@@ -144,6 +177,8 @@ for(const [index,level] of levels.entries()) {
     });
   }
 }
+
+levels[6]=structuredClone(levels[4]);
 
 export function surfaceHeight(level,z) {
   const grade=level.grade;
