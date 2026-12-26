@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cars, restoreGarage} from '../src/cars.js';
+import {cars, starterCar, restoreGarage} from '../src/cars.js';
 import {levels,furthestUnlockedLevel} from '../src/levels.js';
 import {createDrive,driveStep,surround,parkingCheck,crossesGate,overlaps} from '../src/driving.js';
 import {challengeLevel,achievements,crossingCar,recordChallenge,modes,careerPayout} from '../src/challenges.js';
@@ -57,7 +57,7 @@ test('challenge choices leave campaign and vehicle ownership untouched',()=>{
   for(const day of ['2026-12-25','2026-12-25','2026-12-26'])recordChallenge(data,'daily',0,day,45);
   assert.equal(data.coins,440);assert.equal(furthestUnlockedLevel(data.completed),0);
   assert.notDeepEqual(crossingCar(0,0),crossingCar(0,1));
-  assert.equal(restoreGarage({owned:[0],selected:9}).selected,0);
+  assert.equal(restoreGarage({owned:[0],selected:9}).selected,starterCar);
   for(let i=0;i<30;i++){data.completed[i]=200;data.medals[i]=3}
   assert.ok(achievements(data).every(([,earned])=>earned));
 });

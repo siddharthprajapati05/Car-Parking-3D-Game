@@ -29,7 +29,6 @@ const pedals=[...ui.pedals.querySelectorAll('button')];
 const renderMirrors=makeMirrors(ui.mirrors);
 let mirrorOverride=null,restartLeft=0;
 document.body.classList.toggle('touch',touch);
-const fleet=carIds.filter(id=>desktop||!cars[id].apex);
 let mode='career',stage=0,day=dayKey(),valetElapsed=0,settingsOnly=false;
 let autoView=null,previousButtons=[],padInputs=[],padAxis=0;
 let moving=[],sectors=Array(8).fill(Infinity);
@@ -88,9 +87,9 @@ function prepareReplay(){
   recording=[];
   recordPose(recording,drive,0);
   const track=loadReplay(storage,levelIndex);
-  if(!track||!cars[track.car])return;
+  if(!track)return;
   replay=track;
-  ghostCar(track.car,ghostMaterial).then(model=>{
+  ghostCar(carIds.includes(track.car)?track.car:starterCar,ghostMaterial).then(model=>{
     if(replay!==track||ghost)return;
     ghost=model;scene.add(ghost);
     ui['ghost-badge'].textContent='Ghost · '+track.time.toFixed(1)+' s';
@@ -303,7 +302,7 @@ async function openDrive({reset=true,restart=false}={}) {
     }));
     if(version!==loadVersion) return;
     if(mode==='traffic'||level().serviceLane!==undefined){
-      const trafficIds=mode==='traffic'?[5,3]:[3];
+      const trafficIds=mode==='traffic'?[starterCar,3]:[3];
       for(const [i,id] of trafficIds.entries()){
         const model=await makeTraffic(id);
         if(version!==loadVersion) return;
@@ -436,17 +435,17 @@ function renderGarage() {
   ui['car-width'].textContent=`${car.width.toFixed(2)} m`;
   ui['car-weight'].textContent=`${car.mass.toLocaleString()} kg`;
   if(!ui['car-picker'].options.length) {
-    const offroad=document.createElement('optgroup'), sport=document.createElement('optgroup');
+    const offroad=document.createElement('optgroup');
     const luxury=document.createElement('optgroup');
     luxury.label='Signature collection';
-    offroad.label='Off-road collection'; sport.label='Performance collection';
-    fleet.forEach((index)=>{
+    offroad.label='Off-road collection';
+    carIds.forEach((index)=>{
       const entry=cars[index];
       const option=document.createElement('option');
       option.value=String(index);option.textContent=entry.name;
-      (entry.luxury?luxury:entry.style?sport:offroad).append(option);
+      (entry.luxury?luxury:offroad).append(option);
     });
-    ui['car-picker'].append(luxury,offroad,sport);
+    ui['car-picker'].append(luxury,offroad);
   }
   ui['car-picker'].value=String(showroomIndex);
   ui.equip.textContent=data.selected===showroomIndex?'Equipped':owned?'Equip vehicle':`Unlock · ${car.cost} coins`;
@@ -456,12 +455,11 @@ function renderGarage() {
   if(desktop) {
     ui.plate.value=kit.plate??'';
     ui.plate.placeholder=car.luxury?car.name.toUpperCase():'PANIC';
-    if(!owned&&car.apex){ui.equip.textContent='Clear Level 30 to unlock';ui.equip.disabled=true}
-    else if(!owned&&data.coins<car.cost) ui.equip.textContent=car.cost+' coins · Need '+(car.cost-data.coins)+' more';
-    const radius=entry=>entry.base/Math.tan(entry.offroad?.63:entry.style==='monarch'?.55:.59);
+    if(!owned&&data.coins<car.cost) ui.equip.textContent=car.cost+' coins · Need '+(car.cost-data.coins)+' more';
+    const radius=entry=>entry.base/Math.tan(entry.offroad?.63:.59);
     const diff=radius(car)-radius(cars[data.selected]);
     ui.compare.textContent='Turn radius '+radius(car).toFixed(1)+' m'+(showroomIndex===data.selected?'': '  ·  '+Math.abs(diff).toFixed(1)+' m '+(diff<0?'tighter':'wider'));
-    ui.fleet.replaceChildren(...fleet.map(id=>{
+    ui.fleet.replaceChildren(...carIds.map(id=>{
       const item=document.createElement('button');
       item.setAttribute('aria-pressed',String(id===showroomIndex));
       item.title=cars[id].name;
@@ -471,7 +469,7 @@ function renderGarage() {
       item.append(preview);
       const name=document.createElement('span');name.textContent=cars[id].name;
       const status=document.createElement('small');
-      status.textContent=data.selected===id?'Equipped':data.owned.includes(id)?'Owned':cars[id].apex?'Level 30':cars[id].cost+' coins';
+      status.textContent=data.selected===id?'Equipped':data.owned.includes(id)?'Owned':cars[id].cost+' coins';
       item.append(name,status);item.onclick=()=>{if(!loading){showroomIndex=id;openGarage(true)}};
       return item;
     }));
@@ -482,7 +480,7 @@ function renderGarage() {
   };
   const colorStyle=(color)=>'#'+color.toString(16).padStart(6,'0');
   const options=[
-    ['Body paint','paint',paintColors.map(colorStyle),['Crimson','Pearl','Graphite','Cobalt','Sage','Bronze','Sapphire','Titanium','Racing Green','Desert Sand','Canyon Red','Steel Blue','Copper','Glacier','Storm Gray','Metallic Black','Atlantic Blue','Midnight Plum','Aurora','Rosso','Oxford Blue','Viridian','Ember']],
+    ['Body paint','paint',paintColors.map(colorStyle),['Crimson','Pearl','Graphite','Cobalt','Sage','Bronze','Sapphire','Titanium','Racing Green','Desert Sand','Canyon Red','Steel Blue','Copper','Glacier','Storm Gray','Metallic Black','Atlantic Blue','Midnight Plum','Aurora','Rosso','Oxford Blue','Viridian','Ember','Club Gold']],
     ['Alloy wheels','wheels',['Silver','Dark','Gold']],
     ['Window tint','tint',['Clear','Smoke','Limo']],
     ['Underglow','glow',['Off',...glowColors.slice(1).map(colorStyle)],['Off','Ice','Violet','Mint','Red']],
@@ -499,6 +497,7 @@ function renderGarage() {
     const row=document.createElement('div');
     values.forEach((value,i)=>{
       if(name==='paint'&&i===18&&(!desktop||!badges[6][1]))return;
+      if(name==='paint'&&i===23&&!badges[5][1])return;
       const button=document.createElement('button'); button.className='swatch';
       const text=labels?.[i]??value;
       button.title=text; button.setAttribute('aria-label',label+' '+text);
@@ -656,7 +655,6 @@ function finish(won,drillResult) {
     data.medals[levelIndex]=Math.max(goals,data.medals[levelIndex]??0);
     data.records??={};
     data.records[levelIndex]=improveRecords(data.records[levelIndex],level().time-countdown,clean,accuracy);
-    if(desktop&&levelIndex===29&&!data.owned.includes(9)) data.owned.push(9);
     persist();
     if(recording&&elapsed<(loadReplay(storage,levelIndex)?.time??Infinity)){
       saveReplay(storage,levelIndex,{time:elapsed,car:vehicle.index,frames:recording});
@@ -966,8 +964,8 @@ ui['car-picker'].onchange=()=>{
 };
 function browseGarage(direction) {
   if(loading) return;
-  const i=fleet.indexOf(showroomIndex);
-  showroomIndex=fleet[(i+direction+fleet.length)%fleet.length];
+  const i=carIds.indexOf(showroomIndex);
+  showroomIndex=carIds[(i+direction+carIds.length)%carIds.length];
   openGarage(true);
 }
 ui['car-prev'].onclick=()=>browseGarage(-1);
@@ -975,7 +973,6 @@ ui['car-next'].onclick=()=>browseGarage(1);
 ui.equip.onclick=()=>{
   if (loading) return;
   if (!data.owned.includes(showroomIndex)) {
-    if(cars[showroomIndex].apex) return;
     const cost=cars[showroomIndex].cost;
     if (data.coins<cost) return;
     data.coins-=cost; data.owned.push(showroomIndex);
@@ -1114,7 +1111,6 @@ async function boot() {
     Object.assign(preferences,data.preferences);
     if(desktop){
       audio.settings=preferences;
-      if(data.completed[29]&&!data.owned.includes(9)) data.owned.push(9);
       setupDesktop();
     }
     levelIndex=resumeLevel(data.lastLevel,data.completed); showroomIndex=data.selected;

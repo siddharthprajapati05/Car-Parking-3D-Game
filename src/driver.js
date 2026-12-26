@@ -17,8 +17,8 @@ export function makeDriver(spec,steering) {
     return mesh;
   };
   const x=steering.position.x;
-  const headY=spec.roof-(spec.openTop?.145:.215);
-  const headZ=spec.offroad?steering.position.z-.38:spec.footprint?-.35:spec.style==='monarch'?.15:-.13;
+  const headY=spec.roof-.215;
+  const headZ=spec.offroad?steering.position.z-.38:-.35;
   const shoulderY=headY-.22, shoulderZ=headZ+.04;
   const hipY=headY-.49, hipZ=headZ+.055;
   const torso=oval(root,jacket,x,headY-.325,headZ+.047,.179,.205,.107);

@@ -3,19 +3,43 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'meshoptimizer';
-import {cars,carIds,starterCar,luxuryIds,paintColors,restoreGarage} from '../src/cars.js';
+import {cars,carIds,starterCar,luxuryIds,trafficCarIds,paintColors,restoreGarage} from '../src/cars.js';
 import {createDrive,driveStep} from '../src/driving.js';
+import {valetCars} from '../src/challenges.js';
 import {levels} from '../src/levels.js';
 
 test('older saves receive the free sports car without changing selection or upgrades',()=>{
-  const save={owned:[0,5],selected:5,kits:{5:{wheels:2,paint:18,plate:'NEW'}}};
+  const save={owned:[0,3],selected:3,kits:{3:{wheels:2,paint:18,plate:'NEW'}}};
   const result=restoreGarage(save);
-  assert.deepEqual(new Set(result.owned),new Set([0,5,starterCar]));
+  assert.deepEqual(new Set(result.owned),new Set([0,3,starterCar]));
   assert.equal(result.selected,save.selected);
   assert.deepEqual(result.kits,save.kits);
   assert.deepEqual(restoreGarage(result),result);
   assert.equal(paintColors[18],0x48ffe2);
   assert.equal(cars[starterCar].cost,0);
+});
+
+test('retired purchases are refunded once and only current cars retain upgrades',()=>{
+  const save={owned:[0,4,5,6,7,8,9,11],selected:5,coins:20,kits:{5:{paint:9},11:{plate:'W12'}}};
+  const result=restoreGarage(save);
+  assert.equal(result.selected,starterCar);
+  assert.deepEqual(new Set(result.owned),new Set([0,starterCar,11]));
+  assert.deepEqual(result.kits,{11:save.kits[11]});
+  assert.equal(result.coins,2290);
+  assert.deepEqual(restoreGarage(result),result);
+  assert.equal(restoreGarage({...save,selected:11}).selected,11);
+});
+
+test('only the four signature cars and two off-roaders appear in the garage and traffic',async()=>{
+  assert.deepEqual(carIds,[10,11,12,13,0,3]);
+  assert.deepEqual(new Set(trafficCarIds),new Set(carIds));
+  assert.equal(new Set(valetCars).size,3);
+  for(const id of valetCars)assert.ok(carIds.includes(id));
+  for(const level of levels)for(const [,,,id] of level.traffic??[])assert.ok(trafficCarIds.includes(id));
+  for(const id of trafficCarIds){
+    const file=await readFile(new URL('../public/models/traffic-'+id+'.glb',import.meta.url));
+    assert.equal(file.toString('ascii',0,4),'glTF');
+  }
 });
 
 test('each garage entry has a usable preview, body, lights, steering and wheels',async()=>{

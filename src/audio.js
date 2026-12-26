@@ -5,7 +5,7 @@ export class DriveAudio {
   wasRunning=false;
   environment(spec,level,indicator,running) {
     if(!this.ctx)return;
-    this.pitch=(spec.offroad?.83:spec.style==='boreal'?1.23:1.05)*Math.sqrt(1650/spec.mass);
+    this.pitch=(spec.offroad?.83:1.05)*Math.sqrt(1650/spec.mass);
     this.motor.type=spec.offroad?'triangle':'sawtooth';
     this.ambientFilter.frequency.value=level.wet?1800:level.type==='garage'?180:590;
     const clock=Math.floor(performance.now()/390);

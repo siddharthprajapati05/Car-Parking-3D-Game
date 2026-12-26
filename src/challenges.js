@@ -11,7 +11,7 @@ export const modes={
   daily:['Daily Challenge','A new course each day. Earn 100 coins for your first daily win.'],
   trial:['Test drive','Try this build on the training deck. Return to the Garage when ready.'],
 };
-export const valetCars=[3,5,7];
+export const valetCars=[3,10,11];
 export const dayKey=()=>new Date().toISOString().slice(0,10);
 const trainingStages=[0,-3,3].map(x=>({...levels[0],bay:[x,-2,Math.PI],time:60}));
 const practiceDeck={...levels[0],free:true};
@@ -40,7 +40,7 @@ export function achievements(data) {
     ['Rally bronze',clears>=6,'Clear level 6 for bronze alloys'],
     ['Glacier',clears>=14,'Clear level 14 for ice alloys'],
     ['Velvet',clears>=22,'Clear level 22 for burgundy seats'],
-    ['Club driver',clears>=30,'Clear level 30 for the Apex Club'],
+    ['Club driver',clears>=30,'Clear level 30 for Club Gold paint'],
     ['Perfect season',stars===30,'Earn every star for aurora paint'],
   ];
 }

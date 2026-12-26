@@ -139,7 +139,7 @@ export function driveStep(car, spec, input, world, level, dt) {
   if (Math.abs(car.speed)<.014) car.speed=0;
   car.speed = clamp(car.speed,-5.1,11.8);
   const steering = (Number(input.has('left')) - Number(input.has('right'))) || -(input.axis??0);
-  car.steer = damp(car.steer, steering * (spec.offroad?.63:spec.style==='monarch'?.55:.59)/(1+Math.abs(car.speed)*.055), 8.5,dt);
+  car.steer = damp(car.steer, steering * (spec.offroad?.63:.59)/(1+Math.abs(car.speed)*.055), 8.5,dt);
   const angular = car.speed / spec.base * Math.tan(car.steer) * wet;
   car.slip = clamp((Math.abs(angular * car.speed)-2.2*wet)*.25,0,1);
   const change = angular*dt*(1-car.slip*.30);

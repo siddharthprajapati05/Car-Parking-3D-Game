@@ -89,13 +89,13 @@ The final underground course combines wet pavement, ramps, speed breakers, and a
 
 ## Garage and performance cars
 
-Open **Garage** to browse 12 vehicles and customize paint, wheels, window tint and underglow. On desktop you can also change the interior and finish, personalize the plate, or choose **Test drive** before spending coins.
+Open **Garage** to browse six vehicles and customize paint, wheels, window tint and underglow. On desktop you can also change the interior and finish, personalize the plate, or choose **Test drive** before spending coins.
 
-### Signature collection
+### Vehicle lineup
 
-New players start in the **Falco RS** and also own the Dune Scout. Returning players get the Falco RS for free and keep their equipped car, customizations and progress.
+New players start in the **Falco RS** and also own the Dune Scout. Returning players keep their progress and customizations for the six current cars. If your selected car was retired, the game equips the Falco RS. Each retired car you bought earns a one-time refund of its coin price.
 
-![Falco RS in the showroom with all 12 cars in the garage menu](docs/screenshots/signature-garage.jpg)
+![Falco RS in the showroom with all six cars in the garage menu](docs/screenshots/signature-garage.jpg)
 
 | Preview | Car | Features | Price |
 | --- | --- | --- | --- |
@@ -103,24 +103,8 @@ New players start in the **Falco RS** and also own the Dune Scout. Returning pla
 | ![Blue Regent W12](public/previews/11.webp) | **Regent W12** | Grand tourer with a chrome mesh grille, multi-spoke wheels and tan seats | 850 coins |
 | ![Green Vesper GT](public/previews/12.webp) | **Vesper GT** | Long-hood V12 tourer with swept LED lights and ivory seats | 950 coins |
 | ![Orange Havoc 440](public/previews/13.webp) | **Havoc 440** | Supercharged muscle car with twin stripes, a hood scoop and five-spoke wheels | 675 coins |
-
-### Dune Scout
-
-The **two-door off-roader** is available from the start. It measures **4.47 m** long and **1.91 m** wide, with a listed weight of **1,660 kg**.
-
-![Dune Scout in the garage showroom](docs/screenshots/car.png)
-
-### Boreal GT
-
-This **performance coupé** costs **390 coins**. It measures **4.79 m** long and **1.89 m** wide, with a listed weight of **1,725 kg**.
-
-![Boreal GT performance coupé in the garage showroom](docs/screenshots/boreal-gt.png)
-
-### Helix Sportback
-
-This **sport fastback** costs **490 coins**. It measures **4.79 m** long and **1.95 m** wide, with a listed weight of **1,790 kg**.
-
-![Helix Sportback in the garage showroom](docs/screenshots/helix-sportback.png)
+| ![Dune Scout](public/previews/0.webp) | **Dune Scout** | Two-door off-roader, 4.47 m long and 1.91 m wide | Free |
+| ![Ridge 4×4](public/previews/3.webp) | **Ridge 4×4** | Compact off-roader, 4.09 m long and 1.79 m wide | 220 coins |
 
 ## Replace a screenshot
 
@@ -159,7 +143,7 @@ Import the Git repository in Vercel and use the **Vite** framework preset. Selec
 
 ## Desktop edition
 
-Choose a mode from the mission panel. Open **Levels → Achievements** for chapter rewards, including the Apex Club after Level 30. Previous saves retain their cars and progress.
+Choose a mode from the mission panel. Open **Levels → Achievements** for chapter rewards, including Club Gold paint after Level 30.
 
 | Mode | Objective |
 | --- | --- |
