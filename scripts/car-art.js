@@ -64,7 +64,7 @@ export function sculptCar(spec) {
   const head = material('Headlight', 0xd6e9ff, .18, .22, { emissive: 0xa7d2ff, emissiveIntensity: .35 });
   const brake = material('BrakeLight', 0xae101b, .20, .25, { emissive: 0xff1322, emissiveIntensity: .35 });
   const reverse = material('ReverseLight', 0xdde1e5, .15, .25, { emissive: 0xecf2ff, emissiveIntensity: .05 });
-  const indicators = [-1, 1].map((s) => material(s < 0 ? 'LeftIndicator' : 'RightIndicator', 0xe39520, .2, .25, { emissive: 0xff8800, emissiveIntensity: .06 }));
+  const indicators = [-1, 1].map((s) => material(s > 0 ? 'LeftIndicator' : 'RightIndicator', 0xe39520, .2, .25, { emissive: 0xff8800, emissiveIntensity: .06 }));
   const w = spec.width / 2, l = spec.length / 2, r = spec.wheel;
   const belt=helix?.819:.873;
   const [,rearTop,frontTop,front]=spec.cabin;
@@ -110,7 +110,7 @@ export function sculptCar(spec) {
         [r,-.056],[r,.056],[.99*r,.088],[.94*r,.118],[.83*r,.133],[.70*r,.129],
       ].map(([x,y])=>new T.Vector2(x,y)), 40), rubber, 'Tire');
       tire.rotation.z = Math.PI/2;
-      const hub = mesh(rolling,new T.CylinderGeometry(.74*r,.74*r,.20,32), dark,'WheelBarrel');
+      const hub = mesh(rolling,new T.CylinderGeometry(.74*r,.74*r,.124,32), dark,'WheelBarrel');
       hub.rotation.z=Math.PI/2;
       const hoop = mesh(rolling,new T.TorusGeometry(.72*r,.014,7,36),rim,'Rim',s*.125);
       hoop.rotation.y=Math.PI/2;
@@ -132,8 +132,20 @@ export function sculptCar(spec) {
   wheel.rotation.x=-.28;
   box(body, dark, 'Splitter',0,.25,l-.11,1.46,.053,.26);
   box(body,dark,'Diffuser',0,.29,-l+.092,1.39,.105,.25);
-  box(body,chrome,'LicensePlate',0,belt-.285,-l-.012,.31,.095,.014);
-  box(body,dark,'PlateInset',0,belt-.285,-l-.021,.26,.048,.01);
+  box(body,dark,'Plate bezel',0,.48,-l-.009,.473,.139,.027);
+  for(const side of [-1,1]){
+    const y=helix?.489:.534;
+    const point=(x,h)=>new T.Vector3(side*x,h,shell.frontDepth(side*x,h)+.023);
+    const curve=new T.CatmullRomCurve3([point(.584,y),point(.718,y+.04),point(.807,y+.059)]);
+    mesh(body,new T.TubeGeometry(curve,14,.012,7),helix?dark:chrome,'Bumper sweep');
+    for(let j=0;j<3;j++){
+      const x=side*(.616+j*.066);
+      box(body,dark,'Intake rib',x,y-.042,shell.frontDepth(x,y)+.019,.033,.067,.019).rotation.z=side*.33;
+    }
+    box(body,brake,'Rear reflector',side*.641,.397,shell.rearDepth(.641,.397)-.019,.142,.016,.016);
+  }
+  const crest=mesh(body,new T.TorusGeometry(.036,.005,7,28),chrome,'Trunk emblem',0,helix?.563:.62,-l-.005);
+  crest.scale.x=1.34;
   buildPremiumDetails(body,spec,shell,{paint,dark,chrome,head,brake,reverse,indicators,box,oval,mesh});
   combineStaticBody(body);
   return car;

@@ -55,16 +55,6 @@ export function routeMap(level){
     [coords[0],coords.at(-1)].map(([x,z],i)=>'<circle cx="'+x+'" cy="'+z+'" r="4" fill="'+(i?'currentColor':'white')+'" stroke="none"/>').join('');
   return icon;
 }
-export function carPreview(spec){
-  const profile=spec.offroad==='summit'?'M7 33L10 22L31 20L40 6H65L69 20H97V33Z':
-    spec.offroad?'M7 33L10 22L32 20L42 6H88L92 22H97V33Z':
-    spec.apex?'M5 33L11 22L32 20Q54 0 72 13L85 20H90V15H86V11H99V15H95V22L98 33Z':
-    spec.openTop?'M5 33L11 23L40 20L50 8L47 20H91L98 24V33Z':
-    'M5 33L10 24L34 20Q50 0 71 12L87 21L97 23V33Z';
-  return '<svg viewBox="0 0 104 44" aria-hidden="true"><path d="'+profile+'" fill="currentColor" stroke="none"/>'+
-    (spec.openTop?'':'<path d="M39 20L49 11H70L82 20Z" fill="#142533" stroke="none"/>')+
-    '<circle cx="25" cy="33" r="8" fill="#10171e"/><circle cx="79" cy="33" r="8" fill="#10171e"/></svg>';
-}
 export function pollController(pad,previous,actions){
   const pressed=i=>pad?.buttons[i]?.pressed===true;
   const next=[0,2,9,3].map(pressed);

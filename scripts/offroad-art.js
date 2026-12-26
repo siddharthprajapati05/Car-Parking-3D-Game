@@ -21,7 +21,7 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
   const head=material('Headlight',0xd8edff,.16,.22,{emissive:0xaed7ff,emissiveIntensity:.28});
   const brake=material('BrakeLight',0xa61b24,.19,.27,{emissive:0xff1525,emissiveIntensity:.48});
   const reverse=material('ReverseLight',0xddeaf3,.16,.26,{emissive:0xe9f4ff,emissiveIntensity:.04});
-  const indicators=[-1,1].map((side)=>material(side<0?'LeftIndicator':'RightIndicator',0xd88719,.22,.3,{emissive:0xff9c20,emissiveIntensity:.06}));
+  const indicators=[-1,1].map((side)=>material(side>0?'LeftIndicator':'RightIndicator',0xd88719,.22,.3,{emissive:0xff9c20,emissiveIntensity:.06}));
 
   const w=spec.width/2,l=spec.length/2,r=spec.wheel, axle=spec.base/2;
   const short=spec.offroad==='scout'||spec.offroad==='ridge';
@@ -86,6 +86,22 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
 
   rounded(body,gloss,'Black visor grille',0,faceY+.034,nose-.025,w*1.83,.247,.072,.047);
   const blades=pickup?5:3;
+  // A brushed grille surround, painted arches and matching rear corner trims.
+  rounded(body,metal,'Upper grille surround',0,faceY+.158,nose+.012,w*1.733,.016,.015,.006);
+  rounded(body,metal,'Lower grille surround',0,faceY-.082,nose+.011,w*1.711,.016,.015,.006);
+  for(const s of [-1,1]){
+    tube(body,metal,'Grille corner',[[s*w*.869,faceY+.151,nose+.012],
+      [s*w*.897,faceY+.122,nose+.012],[s*w*.897,faceY-.059,nose+.012],[s*w*.854,faceY-.082,nose+.012]],.009);
+    for(let i=0;i<4;i++)rounded(body,gloss,'Side hood vent',s*w*.937,belt-.104,axle-.32+.049*i,.027,.105,.022,.01).rotation.x=-.32;
+    rounded(body,metal,'Window sill brightwork',s*cabinWidth,belt+.115,(pillarsRear+pillarsFront)/2,.145,.013,pillarsFront-pillarsRear,.006);
+    rounded(body,gloss,'Black exhaust recess',s*w*.646,r-.014,tail-.018,.281,.094,.059,.032);
+    rounded(body,metal,'Satin tailpipe',s*w*.646,r-.014,tail-.049,.219,.062,.012,.023);
+    rounded(body,dark,'Tailpipe interior',s*w*.646,r-.014,tail-.056,.185,.042,.01,.016);
+  }
+  const badge=mesh(body,new T.TorusGeometry(.047,.009,8,32),metal,'Grille badge',0,faceY+.011,nose+.039);
+  badge.scale.x=1.13;
+  oval(body,gloss,'Badge inset',0,faceY+.011,nose+.037,.054,.046,.009);
+  tube(body,metal,'Crest',[[.027,faceY+.024,nose+.05],[0,faceY-.011,nose+.05],[-.027,faceY+.024,nose+.05]],.006);
   for(let i=0;i<blades;i++) {
     const y=faceY-.012+i*.019;
     rounded(body,metal,'Satin grille blade',0,y,nose+.012,w*(.90-i*.069),.008,.012,.003);
@@ -238,7 +254,11 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
       fender.setAttribute('position',new T.Float32BufferAttribute(points,3));
       fender.setIndex(indices);
       fender.computeVertexNormals();
-      mesh(body,fender,trim,'Integrated wheel arch');
+      mesh(body,fender,pickup?trim:paint,'Integrated wheel arch');
+      tube(body,trim,'Arch seal',Array.from({length:17},(_,i)=>{
+        const t=i*Math.PI/16;
+        return [side*w*.996,r+Math.min(Math.sin(t),.96)*(r+.056),z+Math.cos(t)*(r+.068)];
+      }),.012);
       const joint=new T.Group(), rolling=new T.Group();
       joint.name=`Wheel_${end>0?'F':'R'}${side<0?'L':'R'}`;
       joint.position.set(side*w*.86,r,z);
@@ -266,6 +286,11 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     rounded(body,brake,'Tailgate LED strip',0,belt-.128,tail-.018,w*1.37,.017,.013,.005);
   }
 
+  for(const side of [-1,1]){
+    rounded(body,metal,'Rear bumper molding',side*w*.694,r+.157,tail-.009,.355,.018,.012,.005);
+    rounded(body,trim,'Bumper corner',side*w*.839,r+.129,tail+.04,.115,.151,.171,.026);
+    rounded(body,brake,'Vertical reflectors',side*w*.839,r+.135,tail-.051,.039,.106,.018,.008);
+  }
   rounded(body,gloss,'Liftgate handle',0,belt-.214,tail-.019,.259,.042,.044,.015);
   rounded(body,trim,'Plate frame',0,belt-.335,tail-.018,.485,.152,.047,.019);
   combineStaticBody(body);

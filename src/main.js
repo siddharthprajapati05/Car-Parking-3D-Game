@@ -13,7 +13,7 @@ import { upcomingTurn, practiceNearImpact, improveRecords } from './drive-assist
 import { drawParkingDiagram } from './parking-diagram.js';
 import './style.css';
 import {surround} from './driving.js';
-import {desktop, mountDesktop, preferences, routeMap, carPreview, pollController} from './desktop.js';
+import {desktop, mountDesktop, preferences, routeMap, pollController} from './desktop.js';
 import {careerPayout, replayReward, modes,challengeLevel,achievements,crossingCar,dayKey,recordChallenge,valetCars} from './challenges.js';
 import {bindPedals,drawMap,makeMirrors} from './instruments.js';
 import './instruments.css';
@@ -328,7 +328,7 @@ function failLoad(error,version) {
   if(version===loadVersion) showLoading(true,'The simulator could not load. Reload the page to retry.');
 }
 
-const showroomAngles={front:-.12,rear:Math.PI+.14,rotate:-.22};
+const showroomAngles={front:.11,rear:Math.PI+.14,rotate:-.22};
 const showroomButtons=[...document.querySelectorAll('[data-showroom]')];
 let showroomView='rotate';
 
@@ -455,6 +455,7 @@ function renderGarage() {
   const badges=achievements(data);
   if(desktop) {
     ui.plate.value=kit.plate??'';
+    ui.plate.placeholder=car.luxury?car.name.toUpperCase():'PANIC';
     if(!owned&&car.apex){ui.equip.textContent='Clear Level 30 to unlock';ui.equip.disabled=true}
     else if(!owned&&data.coins<car.cost) ui.equip.textContent=car.cost+' coins · Need '+(car.cost-data.coins)+' more';
     const radius=entry=>entry.base/Math.tan(entry.offroad?.63:entry.style==='monarch'?.55:.59);
@@ -464,15 +465,18 @@ function renderGarage() {
       const item=document.createElement('button');
       item.setAttribute('aria-pressed',String(id===showroomIndex));
       item.title=cars[id].name;
-      item.innerHTML=carPreview(cars[id]);
+      const preview=new Image(94,39);
+      preview.src=new URL(`previews/${id}.webp`,document.baseURI).href;
+      preview.alt='';preview.draggable=false;
+      item.append(preview);
       const name=document.createElement('span');name.textContent=cars[id].name;
       const status=document.createElement('small');
       status.textContent=data.selected===id?'Equipped':data.owned.includes(id)?'Owned':cars[id].apex?'Level 30':cars[id].cost+' coins';
       item.append(name,status);item.onclick=()=>{if(!loading){showroomIndex=id;openGarage(true)}};
       return item;
     }));
+    ui.fleet.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  if(desktop)ui.fleet.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   const defaults={
     finish:0,seats:car.defaultSeats??0,paint:paintColors.indexOf(car.color),wheels:car.defaultWheels??0,tint:car.defaultTint??0,glow:0,
   };
@@ -742,9 +746,10 @@ function applyCamera(dt) {
   let yaw=drive?.angle??Math.PI;
   const review=collisionReview();
   if(scenePage==='garage') {
-    const distance=desktop?Math.max(6.04,9.2/camera.aspect)*zoom:7.3*zoom;
+    const fit=spec().length/4.8;
+    const distance=desktop?Math.max(5.42,10.18/camera.aspect)*zoom*fit:Math.max(6.25,4.9/camera.aspect)*zoom*fit;
     cameraPosition.set(Math.sin(.66+orbit)*distance,(desktop?1.78:2.24)*zoom,Math.cos(.66+orbit)*distance);
-    cameraTarget.set(0,.81,0);
+    cameraTarget.set(0,spec().roof*.49,0);
   } else if(review) {
     const {x,z}=drive.impact;
     cameraTarget.set((x+drive.x)/2,.55+roadHeight(level(),x,z),(z+drive.z)/2);

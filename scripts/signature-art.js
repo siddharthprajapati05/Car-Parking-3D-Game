@@ -41,9 +41,9 @@ export function sculptSignature(spec){
   const light=(name,color,emissive)=>finish(name,color,.14,.18,{emissive,emissiveIntensity:.46});
   const led=light('Headlight',0xf0fbff,0xb9e0ff),red=light('BrakeLight',0xc70a1e,0xff1026);
   const white=light('ReverseLight',0xc9d1dd,0xfffaff);
-  const blink=sides.map(s=>light(s<0?'LeftIndicator':'RightIndicator',0xd66616,0xff8300));
+  const blink=sides.map(s=>light(s>0?'LeftIndicator':'RightIndicator',0xd66616,0xff8300));
   const rubber=finish('Rubber',0x111318,.02,.75),rim=finish('Alloy',0x939ead,.85,.24);
-  const rotor=finish('Brake rotor',0x63676e,.76,.43),caliper=finish('Ceramic calipers',gt?0xd8e329:lux?0x252e3f:0xd4161c,.37,.27);
+  const rotor=finish('Brake rotor',0x383c44,.76,.43),caliper=finish('Ceramic calipers',gt?0xd8e329:lux?0x252e3f:0xd4161c,.37,.27);
   const add=(m,g,x=0,y=0,z=0,parent=body,name=m.name)=>{
     const obj=new T.Mesh(g,m);obj.name=name;obj.position.set(x,y,z);parent.add(obj);return obj;
   };
@@ -76,22 +76,29 @@ export function sculptSignature(spec){
 
   // Body stations are [depth, half-width fraction, shoulder height, hood height].
   const stations=[
-    [-l,muscle?.92:lux?.86:.80,muscle?.82:lux?.80:gt?.692:.68,muscle?.91:lux?.89:gt?.823:.765],
+    [-l,muscle?.92:lux?.86:.80,muscle?.82:lux?.80:gt?.705:.68,muscle?.91:lux?.89:gt?.823:.765],
     [-l+.24,muscle?.98:.951,muscle?.874:lux?.846:.775,muscle?.94:lux?.923:.837],
     [R,1,muscle?.875:lux?.88:gt?.817:.83,muscle?.954:lux?.94:.866],
     [-.62,muscle?.967:lux?.958:.917,muscle?.83:lux?.818:.722,muscle?.94:lux?.918:.828],
     [.31,muscle?.964:lux?.949:.917,muscle?.822:lux?.804:.708,muscle?.946:lux?.937:.835],
     [F,.996,muscle?.844:lux?.852:gt?.779:.766,muscle?.949:lux?.948:gt?.858:.751],
-    [l-.35,muscle?.986:lux?.966:.926,muscle?.792:lux?.773:gt?.69:.646,muscle?.877:lux?.865:gt?.735:.609],
-    [l,muscle?.925:lux?.871:gt?.843:.797,muscle?.728:lux?.688:gt?.574:.478,muscle?.82:lux?.799:gt?.641:.523]
+    [l-.35,muscle?.986:lux?.966:.926,muscle?.792:lux?.773:gt?.721:.646,muscle?.877:lux?.865:gt?.735:.609],
+    [l,muscle?.925:lux?.871:gt?.843:.797,muscle?.728:lux?.702:gt?.652:.49,muscle?.82:lux?.799:gt?.641:.523]
   ];
-  const section=z=>loft(stations,z);
-  const apron=(s,x,y)=>s*(l-.013-(x/w)**2*(muscle?.074:lux?.117:s>0?.226:.14)-.024*((y-.48)/.36)**2);
+  function section(z){
+    const profile=loft(stations,z);
+    // Roll the last 15 cm around each corner into the bumper.
+    const t=clamp((l-abs(z))/.15,0,1);
+    profile[0]+=(muscle?.036:.067)*(sqrt(t)-t);
+    return profile;
+  }
+  const apron=(s,x,y)=>s*(l-.013-(x/w)**2*(muscle?.074:lux?.117:s>0?.226:.14)
+    -.038*((y-.48)/.36)**2+.009*bell(y,.384,.051));
   const endZ=(z,x,y)=>z+(apron(Math.sign(z),x,y)-Math.sign(z)*l)*smoothstep(abs(z),l-.54,l);
   function crown(z,f){
     const [width,shoulder,h]=section(z),x=f*width*w;
     const roll=abs(f),arch=bell(z,F,.65)+bell(z,R,.54);
-    const y=lerp(h,shoulder,roll**(muscle?7:lux?4:2.6))
+    const y=lerp(h,shoulder,roll**(muscle?7:lux?4:2.6))+.024*(1-roll**16)
       +bell(roll,.774,.17)*(1-roll**8)*((rs?.112:gt?.068:.026)*arch+.021)
       +bell(roll,muscle?.39:.48,.056)*smoothstep(z,.72,1.09)*smoothstep(l-z,0,.37)*.016;
     return [x,y,endZ(z,x,y)];
@@ -106,7 +113,7 @@ export function sculptSignature(spec){
     const [width,shoulder]=section(z),y=lerp(sill(z),shoulder,t);
     const door=bell(z,0,.94);
     const x=s*(width*w*(.922+.078*t+.029*sin(PI*t)-door*(gt?.072:rs?.05:.03)*sin(PI*t)**2)
-      +.009*bell(t,.84,.083)+extra);
+      +.009*bell(t,.84,.083)-.014*t**14+.014*t+extra);
     return [x,y,endZ(z,x,y)];
   }
   patch(paint,96,48,(u,v)=>crown((u*2-1)*l,v*2-1));
@@ -146,7 +153,7 @@ export function sculptSignature(spec){
   for(const s of sides){
     patch(paint,48,16,(u,v)=>{
       const f=u*2-1,[x,y]=crown(l*s,f),height=lerp(sill(l*s),y,v);
-      const xx=x*(.922+.078*v+.029*sin(PI*v));
+      const xx=x*(.922+.078*v+.029*sin(PI*v)-.014*v**14+.014*v);
       return [xx,height,apron(s,xx,height)];
     },s<0);
     patch(trim,38,5,(u,v)=>{
@@ -234,7 +241,7 @@ export function sculptSignature(spec){
     line(m,samples(31,t=>point(end,x+a*cos(t*PI*31/16),y+b*sin(t*PI*31/16),d)),rad,true);
   }
   function projector(x,y,size,halo){
-    const z=apron(1,x,y);
+    const z=apron(1,x,y)-.019;
     const yaw=Math.atan((muscle?.14:.27)*x);
     oval(inset,x,y,z+.014,size*1.13,size*1.13,.043).rotation.y=yaw;
     oval(lens,x,y,z+.034,size*.9,size*.9,.038).rotation.y=yaw;
@@ -299,19 +306,19 @@ export function sculptSignature(spec){
     const half=points=>points.map(([x,y])=>[x*s,y]);
     if(rs){
       // Upright oval lamps sit on inclined, raised fender pods.
-      const x=s*.581,y=.635,z=l-.27;
-      const tilt=-.71;
+      const x=s*.578,y=.661,z=l-.285;
+      const tilt=-.84;
       const optic=(m,a,b,d,offset)=>{
         const part=oval(m,x,y-sin(tilt)*offset,z+cos(tilt)*offset,a,b,d);
         part.rotation.x=tilt;
       };
-      optic(paint,.172,.243,.122,-.065);
-      optic(trim,.148,.204,.064,.004);
-      optic(lens,.128,.180,.042,.038);
+      optic(paint,.176,.246,.111,-.056);
+      optic(trim,.142,.19,.054,-.004);
+      optic(lens,.126,.169,.039,.02);
       const lensPoint=(u,v,h)=>[x+u,y+cos(tilt)*v-sin(tilt)*h,z+sin(tilt)*v+cos(tilt)*h];
-      line(led,samples(31,t=>lensPoint(.12*cos(PI*31*t/16),.17*sin(PI*31*t/16),.064)),.008,true);
+      line(led,samples(31,t=>lensPoint(.118*cos(PI*31*t/16),.153*sin(PI*31*t/16),.044)),.008,true);
       for(const a of sides)for(const b of sides){
-        const p=lensPoint(a*.049,b*.067,.081);
+        const p=lensPoint(a*.049,b*.067,.062);
         oval(led,...p,.022,.016,.01).rotation.x=tilt;
       }
     }else if(lux){
@@ -319,9 +326,9 @@ export function sculptSignature(spec){
     }else if(muscle){
       projector(s*.519,.6,.086,true);projector(s*.707,.6,.086,true);
     }else{
-      const outline=half([[.386,.596],[.56,.676],[.79,.691],[.747,.589],[.52,.559]]);
+      const outline=half([[.386,.596],[.56,.676],[.798,.674],[.747,.589],[.52,.559]]);
       panel(1,lens,outline,.018,trim);
-      face(1,led,half([[.409,.597],[.583,.656],[.759,.674],[.704,.611]]),.044,.011);
+      face(1,led,half([[.409,.597],[.583,.656],[.757,.655],[.704,.611]]),.044,.011);
       for(let i=0;i<3;i++)oval(led,...point(1,s*(.554+i*.05),.607+i*.004,.04),.019,.014,.014);
     }
     const inlet=rs?[[.428,.423],[.707,.423],[.684,.254],[.466,.248]]:
@@ -375,13 +382,19 @@ export function sculptSignature(spec){
     face(-1,white,half([[.479,.565],[.55,.565]]),.032,.005);
     const pipes=lux?[.595]:rs?[.208]:[.514,.648];
     for(const d of pipes){
-      const a=lux?.118:rs?.066:.057,b=lux?.053:a*.91;
+      const a=lux?.112:rs?.06:.053,b=lux?.049:a*.91;
       const [x,y,z]=point(-1,s*d,.267,.033);
       oval(inset,x,y,z,a,b,.019);
       const pipe=add(metal,new T.TorusGeometry(b,.008,8,32),x,y,z-.017);
       pipe.scale.x=a/b;
     }
-    for(const d of [.084,.328,.395])box(gunmetal,s*d,.218,-l+.038,.016,.096,.184,.006);
+    if(!lux)for(const d of [.084,.328,.395])box(trim,s*d,.221,-l+.065,.015,.078,.155,.006);
+    // Wrap a reflector and the valance crease around the quarter panel.
+    for(const end of sides){
+      const quarter=t=>sideAt(s,end*(l-.019-t*.398),t*.107+.227,.004);
+      line(lux?metal:trim,samples(10,quarter),.006);
+      line(end===1?blink[s<0?0:1]:red,samples(6,t=>sideAt(s,end*(l-.09-t*.132),.382+.063*t,.004)),.009);
+    }
   }
   // Enamel diamond badges with swept wings for the two tourers.
   for(const end of sides){
@@ -393,6 +406,8 @@ export function sculptSignature(spec){
   }
 
   // Stitched buckets, instrument binnacle and a separate steering wheel pivot.
+  // A dark parcel shelf keeps body paint out of the cabin through tinted glass.
+  box(dash,0,windowBase+.015,-1.105,1.30,.062,.75,.02);
   const dashY=windowBase+.011;
   box(dash,0,dashY,front-.18,1.43,.139,.354,.064);
   box(lux?metal:gunmetal,0,dashY+.007,front-.355,1.268,.017,.025);
@@ -444,7 +459,11 @@ export function sculptSignature(spec){
       spoke.rotation.x=angle+spread*(gt?.27:.208)+(lux?s*.13:0);
     }
     add(rim,new T.CylinderGeometry(.072,.072,.043,32),s*half*.884,0,0,rolling).rotation.z=PI/2;
-    hoop(.045,.007,metal,half+.009);
+    hoop(.039,.004,metal,half+.009);
+    for(let i=0;i<5;i++){
+      const a=PI*i*.4;
+      add(gunmetal,new T.CylinderGeometry(.008,.009,.011,6),s*(half+.007),.055*cos(a),.055*sin(a),rolling).rotation.z=PI/2;
+    }
     add(trim,new T.CylinderGeometry(.04,.04,.019,24),s*(half+.007),0,0,rolling).rotation.z=PI/2;
   }
   combineStaticBody(body);

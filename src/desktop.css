@@ -119,7 +119,10 @@
 .desktop #fleet button:hover{border-color:#fff8}
 .desktop #fleet span{font-size:11px;font-weight:750}
 .desktop #fleet small{font-size:10px;color:#ffcf69}
-.desktop #fleet svg{height:33px;width:80px}
+.desktop #fleet img{width:100%;height:40px;object-fit:contain;filter:drop-shadow(0 3px 3px #010910aa)}
+.desktop #fleet span{line-height:1.12}
+.desktop #fleet button[aria-pressed=true] img{filter:drop-shadow(0 2px 6px #38eacd52)}
+.desktop #fleet{scrollbar-width:thin;scrollbar-color:#486270 transparent}
 @media(max-height:760px),(max-width:1060px){
   .desktop .topbar{height:54px}
   .desktop .footer{min-height:40px}

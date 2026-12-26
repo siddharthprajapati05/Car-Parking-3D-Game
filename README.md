@@ -67,7 +67,7 @@ A completed run can earn three goals for a clean run, a centered finish, and bea
 
 The opening course has a base reward of **120 coins** on your first clear. A replay earns **6 coins**. Follow the target arrow to the wide nose-in training bay and come to a full stop inside the markings.
 
-![Metro Garage from the chase camera, with the target bay ahead](docs/screenshots/gameplay.png)
+![Falco RS approaching the target bay in Metro Garage](docs/screenshots/falco-metro.jpg)
 
 ### Storm Channel · Level 28
 
@@ -89,11 +89,24 @@ The final underground course combines wet pavement, ramps, speed breakers, and a
 
 ## Garage and performance cars
 
-Use the **Garage** menu to preview vehicles and spend earned coins to unlock them. The garage offers paint, wheel, window tint, and underglow options.
+Open **Garage** to browse 12 vehicles and customize paint, wheels, window tint and underglow. On desktop you can also change the interior and finish, personalize the plate, or choose **Test drive** before spending coins.
+
+### Signature collection
+
+New players start in the **Falco RS** and also own the Dune Scout. Returning players get the Falco RS for free and keep their equipped car, customizations and progress.
+
+![Falco RS in the showroom with all 12 cars in the garage menu](docs/screenshots/signature-garage.jpg)
+
+| Preview | Car | Features | Price |
+| --- | --- | --- | --- |
+| ![Red Falco RS](public/previews/10.webp) | **Falco RS** | Compact rear-engine coupé, oval lights and twin center exhausts | Free |
+| ![Blue Regent W12](public/previews/11.webp) | **Regent W12** | Grand tourer with a chrome mesh grille, multi-spoke wheels and tan seats | 850 coins |
+| ![Green Vesper GT](public/previews/12.webp) | **Vesper GT** | Long-hood V12 tourer with swept LED lights and ivory seats | 950 coins |
+| ![Orange Havoc 440](public/previews/13.webp) | **Havoc 440** | Supercharged muscle car with twin stripes, a hood scoop and five-spoke wheels | 675 coins |
 
 ### Dune Scout
 
-The **two-door off-roader** is equipped when you start. It measures **4.47 m** long and **1.91 m** wide, with a listed weight of **1,660 kg**.
+The **two-door off-roader** is available from the start. It measures **4.47 m** long and **1.91 m** wide, with a listed weight of **1,660 kg**.
 
 ![Dune Scout in the garage showroom](docs/screenshots/car.png)
 
@@ -111,7 +124,7 @@ This **sport fastback** costs **490 coins**. It measures **4.79 m** long and **1
 
 ## Replace a screenshot
 
-Save your PNG in `docs/screenshots/` using the filename of the image you want to replace. For example, use `gameplay.png` for Metro Garage or `midnight-mastery.png` for Level 30. On GitHub, open that folder and choose **Add file → Upload files**. Match the filename and capitalization so the README link keeps working.
+Save your image in `docs/screenshots/` using the filename of the image you want to replace. For example, use `falco-metro.jpg` for Metro Garage or `midnight-mastery.png` for Level 30. On GitHub, open that folder and choose **Add file → Upload files**. Match the filename and capitalization so the README link keeps working.
 
 ## Deploy on Vercel
 

@@ -45,10 +45,20 @@ const carbonWeave=(()=>{
   return texture;
 })();
 const glowGeometry=new T.PlaneGeometry(3.4,5.7);
-const patchGeometry=new T.PlaneGeometry(.72,1.05);
+const patchGeometry=new T.PlaneGeometry(.91,1.24);
 const plateGeometry=new T.PlaneGeometry(.424,.10);
-const shadowGeometry=new T.PlaneGeometry(2.5,5.1);
-const shadowMaterial=new T.MeshBasicMaterial({map:glowMap,color:0x070b10,transparent:true,opacity:.89,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+const shadowGeometry=new T.PlaneGeometry(2.95,5.87);
+const contactMap=(()=>{
+  const pixels=new Uint8Array(64*64*4);
+  for(let i=0;i<64*64;i++){
+    const u=(i%64-31.5)/32,v=(Math.floor(i/64)-31.5)/32;
+    const strength=1-T.MathUtils.smoothstep((u**4+v**4)**.25,.36,1);
+    pixels.set([255,255,255,Math.round(250*strength)],i*4);
+  }
+  const map=new T.DataTexture(pixels,64,64);map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  return map;
+})();
+const shadowMaterial=new T.MeshBasicMaterial({map:contactMap,color:0x03060a,transparent:true,opacity:.89,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 
 export async function makeVehicle(index,{occupied=false}={}) {
   const source=await model(index);
@@ -58,7 +68,12 @@ export async function makeVehicle(index,{occupied=false}={}) {
     const original=mesh.material;
     if (!materials[original.name]) {
       materials[original.name]=original.clone();
-      if(original.name==='Glass') materials.Glass.depthWrite=false;
+      if(original.name==='Glass'){
+        materials.Glass.depthWrite=false;
+        materials.Glass.roughness=.125;
+        materials.Glass.metalness=.54;
+        materials.Glass.envMapIntensity=.64;
+      }
       if(original.name==='Carbon fibre') materials[original.name].map=carbonWeave;
       if(original.name==='Paint') {
         materials.Paint.dispose();
@@ -109,11 +124,11 @@ export function customize(vehicle, kit={}) {
   if(seats) seats.color.setHex([0x242931,0x965334,0xc3b9a1,0x873336][kit.seats??spec.defaultSeats??0]);
   const texture=vehicle.plate.material.map;
   const ctx=texture.image.getContext('2d');
-  ctx.fillStyle='#e6edf4';ctx.fillRect(0,0,384,90);
-  ctx.fillStyle='#13202a';ctx.font='bold 75px monospace';ctx.textAlign='center';
-  ctx.fillText(kit.plate||'PANIC',192,71,354);
+  ctx.fillStyle=spec.luxury?'#11171c':'#e6edf4';ctx.fillRect(0,0,384,90);
+  ctx.fillStyle=spec.luxury?'#fff6de':'#13202a';ctx.font='bold 75px monospace';ctx.textAlign='center';
+  ctx.fillText(kit.plate||(spec.luxury?spec.name.toUpperCase():'PANIC'),192,71,354);
   texture.needsUpdate=true;
-  materials.Alloy.color.setHex([0xc3ccd1,spec.defaultWheels?0x39404b:0x323741,0xd2ad73,0x986043,0xd9efff][wheels]??0xb7bfc6);
+  materials.Alloy.color.setHex([0xc3ccd1,spec.defaultWheels?0x474e59:0x323741,0xd2ad73,0x986043,0xd9efff][wheels]??0xb7bfc6);
   for (const pivot of vehicle.wheels) {
     let spokeIndex=0;
     for (const part of pivot.children[0].children) {
@@ -123,7 +138,8 @@ export function customize(vehicle, kit={}) {
       spokeIndex++;
     }
   }
-  materials.Glass.opacity=[.60,.79,.92][tint]??.40;
+  vehicle.glassOpacity=[.60,.79,.92][tint]??.40;
+  materials.Glass.opacity=vehicle.glassOpacity;
   materials.Glass.color.setHex([0x374956,0x223041,0x101520][tint]??0x657c8a);
   glow.visible=Boolean(kit.glow); glow.material.color.setHex(glowColors[kit.glow]??0);
 }
@@ -148,6 +164,7 @@ export function poseVehicle(vehicle,driving,options) {
   body.rotation.set(driving.pitch,0,driving.roll);
   if(steering) steering.rotation.z=-driving.steer*2.5;
   driver?.pose(driving.steer,options.cockpit);
+  if(vehicle.glassOpacity!==undefined) materials.Glass.opacity=options.cockpit ? .16 : vehicle.glassOpacity;
   const spec=cars[vehicle.index];
   wheels.forEach((wheel,i)=>{
     wheel.rotation.y=wheelSteering(spec,driving.steer,i);

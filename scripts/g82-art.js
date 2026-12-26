@@ -27,7 +27,7 @@ export function sculptG82(spec) {
   const head=std('Headlight',0xe4efff,.15,.22,{emissive:0xadcdff,emissiveIntensity:.42});
   const brake=std('BrakeLight',0xaa101d,.20,.22,{emissive:0xff1123,emissiveIntensity:.55});
   const reverse=std('ReverseLight',0xf1f3ff,.14,.23,{emissive:0xe3edff,emissiveIntensity:.08});
-  const indicators=[-1,1].map((s)=>std(s<0?'LeftIndicator':'RightIndicator',0xe39621,.15,.29,{emissive:0xff990e,emissiveIntensity:.09}));
+  const indicators=[-1,1].map((s)=>std(s>0?'LeftIndicator':'RightIndicator',0xe39621,.15,.29,{emissive:0xff990e,emissiveIntensity:.09}));
 
   const add=(parent,material,name,geometry)=>{
     const mesh=new T.Mesh(geometry,material);
@@ -204,6 +204,15 @@ export function sculptG82(spec) {
         [b,y+.013,frontDepth(b,y)-.038]],intakePart?.013:.008);
     }
   }
+  for(const side of [-1,1]){
+    const path=kidney.map(([x,y])=>[side*x,y,frontDepth(side*x,y)+.009]);
+    trim(spec.apex?carbon:polished,'Polished grille edge',[...path,path[0]],.006);
+    trim(satin,'Shoulder crease',Array.from({length:16},(_,i)=>{
+      const [x,y,z]=flank(-.84+i*.113,side,.785);
+      return [x+side*.003,y,z];
+    }),.004);
+    trim(carbon,'Sill extension',[[side*.847,.235,-.91],[side*.88,.218,0],[side*.864,.234,.971]],.026);
+  }
   const splitter=fillet([[-.814,.211],[-.807,.265],[-.471,.266],[-.355,.235],[.355,.235],[.471,.266],[.807,.265],[.814,.211]],1);
   fascia(carbon,'Lower carbon splitter',splitter,(x,y)=>frontDepth(x,y)+.017);
   for(const s of [-1,1]) {
@@ -264,6 +273,12 @@ export function sculptG82(spec) {
     }
   }
 
+  trim(polished,'Deck emblem',[[0,.71,-l+.001],[.042,.685,-l+.001],[0,.66,-l+.001],[-.042,.685,-l+.001],[0,.71,-l+.001]],.006);
+  for(const s of [-1,1]){
+    trim(brake,'Corner reflector',[[s*.752,.438,rearDepth(s*.752,.438)-.015],
+      [s*.796,.454,rearDepth(s*.796,.454)-.015],[s*.808,.504,rearDepth(s*.808,.504)-.015]],.009);
+    trim(satin,'Rear apron blade',[[s*.295,.412,rearDepth(s*.295,.412)-.019],[s*.595,.443,rearDepth(s*.595,.443)-.019]],.006);
+  }
   if(spec.apex) {
     for(const side of [-1,1]) trim(carbon,'Wing support',[[side*.51,.80,-2.16],[side*.51,1.013,-2.22]],.034);
     surface(body,carbon,'Club wing',8,24,(u,v)=>[(v*2-1)*.865,1.017+.028*Math.cos(u*Math.PI)-.048*(v-.5)**2,-2.328+u*.227]);
@@ -311,6 +326,10 @@ export function sculptG82(spec) {
         T.MathUtils.lerp(base,top-.020,v),T.MathUtils.lerp(pillarZ+.026,T.MathUtils.lerp(front,frontTop,v),u)),s<0);
       surface(body,glass,'Rear quarter glass',7,13,(u,v)=>side(T.MathUtils.lerp(hip,rail,v),T.MathUtils.lerp(base,top-.024,v),
         T.MathUtils.lerp(T.MathUtils.lerp(lowerRear,rearTop,v),pillarZ-.029,u)),s<0);
+      surface(body,paint,'Rear quarter shoulder',12,8,(u,v)=>{
+        const [x,y,z]=windowPoint(s,v,false);
+        return [x+s*.021*Math.sin(Math.PI*u),y-.025*u,z+u*(.165-.054*v)];
+      },s>0);
       trim(paint,'Rear sail panel',[side(hip,base,lowerRear+.05),side(rail,top-.049,rearTop+.044)],.064);
       trim(paint,'Front roof post',[side(hip,base,front),side(rail,top-.021,frontTop)],.034);
       trim(satin,'Window frame',[side(hip,base,lowerRear),side(rail,top-.019,rearTop),

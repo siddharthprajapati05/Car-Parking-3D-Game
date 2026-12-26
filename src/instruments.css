@@ -6,6 +6,12 @@
 #restart-count{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:#0d1d2ee8;border-radius:50%;border:3px solid var(--accent);font-size:54px;font-weight:800;text-align:center;width:90px;line-height:84px}
 .touch .key-guide,.touch.in-run .topbar,.touch.in-run .footer{display:none}
 .touch #main{padding:0}
+.touch #garage-ui .customize,.touch #garage-ui .garage-info{pointer-events:auto;touch-action:pan-y;overflow:auto;max-height:calc(100% - 70px)}
+@media(max-width:580px) and (orientation:portrait){
+  .touch #garage-ui .customize,.touch #garage-ui .garage-info{max-height:35%;width:46%;bottom:10px;padding:9px}
+  .touch #garage-ui .swatch{min-width:22px;height:22px}
+  .touch #garage-ui .garage-info{max-width:46%}
+}
 .touch #viewport:not(.driving){height:calc(100dvh - 137px)}
 .touch #view-name{display:none}
 #ghost-badge{position:absolute;top:72px;left:var(--edge,14px);padding:4px 9px;color:#83e9ff;background:#102332ed;font-weight:700;font-size:12px;border-radius:6px}

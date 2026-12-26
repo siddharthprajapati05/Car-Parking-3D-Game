@@ -7,7 +7,15 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 export function studioReflection(renderer) {
   const pmrem = new T.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
-  const target = pmrem.fromScene(room, .06);
+  // Studio strip lights add long, continuous highlights across curved panels.
+  for(const s of [-1,1]){
+    const strip=new T.MeshBasicMaterial({color:new T.Color(5.5,6.2,7.2)});
+    const high=new T.Mesh(new T.BoxGeometry(.14,.63,13),strip);
+    high.position.set(s*6,6.25,0);room.add(high);
+    const soft=new T.Mesh(new T.BoxGeometry(1.32,.08,11),strip);
+    soft.position.set(s*3.1,10,0);room.add(soft);
+  }
+  const target = pmrem.fromScene(room, .018);
   room.dispose();
   pmrem.dispose();
   return target;
@@ -907,7 +915,7 @@ export function makeStudio(scene) {
   scene.background=new T.Color(0x131b24);
   scene.environment=scene.userData.studioEnvironment;
   scene.fog=new T.FogExp2(0x131b24,.031);
-  scene.environmentIntensity=.92;
+  scene.environmentIntensity=.81;
   root.add(new T.HemisphereLight(0xc9e5ff,0x5c5153,1.15));
   for (const [x,y,z,color,power] of [[-5,8,5,0xe4f2ff,3.0],[3,5,-5,0x79c5df,3.1],[5,2,3,0xffb39c,.8]]) {
     const light=new T.DirectionalLight(color,power);
@@ -920,7 +928,7 @@ export function makeStudio(scene) {
     }
   }
   const ground=box(root,mat(0x202932,.36,.28),0,-.17,0,70,.2,70); ground.receiveShadow=true;
-  const platform=new T.Mesh(new T.CylinderGeometry(4.15,4.25,.19,100),mat(0x28343e,.42,.32));
+  const platform=new T.Mesh(new T.CylinderGeometry(4.15,4.25,.19,100),mat(0x1d2a36,.47,.36));
   platform.receiveShadow=true; platform.position.y=-.095; root.add(platform);
   const ring=new T.Mesh(new T.TorusGeometry(4.14,.021,8,100),new T.MeshBasicMaterial({color:0x55e7dc}));
   ring.rotation.x=Math.PI/2; root.add(ring);
