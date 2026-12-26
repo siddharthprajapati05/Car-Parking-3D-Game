@@ -2,6 +2,61 @@
 
 Parking Panic is a 3D browser game where you maneuver through driving courses and park in marked spaces. Earn coins to unlock vehicles and customize them in the garage.
 
+## Run locally
+
+You need [Node.js](https://nodejs.org/) with npm and a browser that supports WebGL 2. This project was tested with Node.js 22.24.0. Use Node.js 22.12 or newer, or 20.19 or newer in the 20.x series.
+
+### First launch
+
+1. Download or clone the repository. If you downloaded a ZIP, extract it first.
+2. Open a terminal in the game folder containing `package.json`. Check that both commands print version numbers.
+
+   ```sh
+   node --version
+   npm --version
+   ```
+
+3. Install the dependencies and start the game.
+
+   ```sh
+   npm ci
+   npm run dev
+   ```
+
+4. Open the **Local** URL printed by Vite, usually [http://localhost:5173](http://localhost:5173). Keep the terminal open while you play. The game loads its 3D models through the server, so opening `index.html` directly won't work.
+5. Select **Start driving**. Hold **W** to move toward the highlighted bay, steer with **A** and **D**, then hold **Space** to stop inside the markings. See [keyboard controls](#keyboard-controls) for the other actions.
+
+Press **Ctrl+C** in the terminal to stop the server. **Next time**, run just `npm run dev` from the same folder. Run `npm ci` again if the dependencies change.
+
+### Play on a phone or tablet
+
+Connect the computer and phone to the same trusted Wi-Fi network. With `npm run dev` running on the computer, open the **Network** URL shown by Vite on the phone. Tap **Start driving** to display the steering arrows and **GO**, **REV** and **STOP** buttons. You can steer and press a pedal at the same time.
+
+The development server accepts connections from your local network. To limit play to this computer, start it with `npm run dev -- --host 127.0.0.1`.
+
+### Troubleshooting
+
+- **Node or npm is missing on macOS.** If you installed Node 22 with Homebrew and see `command not found` or a missing `libsimdjson` error, select the Homebrew Node 22 installation for this terminal session. Then retry the version checks and launch steps.
+
+  ```sh
+  export PATH="$(brew --prefix node@22)/bin:$PATH"
+  ```
+
+- **The terminal can't find `package.json`.** Change to the project folder first. Put quotes around paths with spaces, for example `cd "$HOME/Desktop/Crazy game/Car Parking"` on macOS.
+- **The page doesn't open.** Check that the server is still running and use the exact URL Vite printed. It may choose a different port if 5173 is busy.
+- **Progress appears missing.** Local saves belong to the browser and site address. Return to the same browser, hostname and port you used before.
+
+### Preview the production build
+
+After installing dependencies, run both commands from the game folder.
+
+```sh
+npm run build
+npm run preview
+```
+
+The build creates `dist/`. Open the preview URL printed in the terminal, usually [http://localhost:4173](http://localhost:4173). Rebuild after changing the source to refresh the preview.
+
 ## Gameplay and advanced courses
 
 The **Levels** menu shows all 30 levels. New players start at Level 1 and unlock the next level by completing a scored run. Practice does not unlock levels. Each location has its own time limit and parking maneuver, including angled bays, parallel parking, and reverse loading docks. Pass the checkpoints in order, stop for tolls and marked crossings, and follow the pull-up markers before reversing. Hitting a cone ends the run.
@@ -57,15 +112,6 @@ This **sport fastback** costs **490 coins**. It measures **4.79 m** long and **1
 ## Replace a screenshot
 
 Save your PNG in `docs/screenshots/` using the filename of the image you want to replace. For example, use `gameplay.png` for Metro Garage or `midnight-mastery.png` for Level 30. On GitHub, open that folder and choose **Add file → Upload files**. Match the filename and capitalization so the README link keeps working.
-
-## Run locally
-
-```sh
-npm install
-npm run dev
-```
-
-Open the local URL shown in the terminal.
 
 ## Deploy on Vercel
 
