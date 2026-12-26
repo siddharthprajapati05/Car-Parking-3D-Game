@@ -10,6 +10,7 @@ export const cars = {
   7: { name: 'Monarch Executive', type: 'Executive sport sedan', style: 'monarch', color: 0x3f314a, cost: 590, width: 1.96, length: 4.98, roof: 1.48, wheel: .365, base: 2.95, mass: 1940, cabin: [-1.67, -.78, .74, 1.39], power: 4.75 },
 };
 cars[8]={...cars[5],name:'Boreal GT Cabriolet',type:'Open-top performance',openTop:true,cost:450,mass:1830};
+cars[9]={...cars[5],name:'Apex Club',type:'Career special',apex:true,color:0xb6222c,power:6.15,cost:0};
 export const carIds = Object.keys(cars).map(Number);
 export const trafficCarIds = [0, 5, 6, 3, 4];
 export const paintColors = [0xb6222c, 0xe0e4e7, 0x222633, 0x2559a4, 0x608064, 0xb98141, 0x345ba2, 0x9cabb0, 0x286057, 0xc5a474, 0x74484c, 0x7a888f, 0xaf612e, 0xc3cbc6, 0x404b61, 0x14181e, 0x42687f, 0x3f314a];

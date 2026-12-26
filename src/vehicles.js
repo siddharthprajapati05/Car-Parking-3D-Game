@@ -2,13 +2,12 @@ import { roadHeight, roadSlope } from './levels.js';
 import { wheelSteering } from './driving.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { cars, paintColors, glowColors } from './cars.js';
 import { makeDriver } from './driver.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const models = new Map(), trafficModels = new Map();
+const models = new Map();
 function model(index) {
   if (!models.has(index)) {
     models.set(index,loader.loadAsync(new URL(`models/${index}.glb`,document.baseURI).href)
@@ -46,6 +45,8 @@ const carbonWeave=(()=>{
   return texture;
 })();
 const glowGeometry=new T.PlaneGeometry(3.4,5.7);
+const patchGeometry=new T.PlaneGeometry(.72,1.05);
+const plateGeometry=new T.PlaneGeometry(.424,.10);
 const shadowGeometry=new T.PlaneGeometry(2.5,5.1);
 const shadowMaterial=new T.MeshBasicMaterial({map:glowMap,color:0x070b10,transparent:true,opacity:.89,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 
@@ -77,26 +78,52 @@ export async function makeVehicle(index,{occupied=false}={}) {
   glow.rotation.x=-Math.PI/2; glow.position.y=.025; root.add(glow);
   const contact = new T.Mesh(shadowGeometry,shadowMaterial);
   contact.position.y=.006; contact.rotation.x=-Math.PI/2; contact.scale.y=cars[index].length/4.47; root.add(contact);
-  return {root,body,wheels,materials,glow,steering,driver,index};
+  for(const wheel of wheels) {
+    const patch=new T.Mesh(patchGeometry,shadowMaterial);
+    patch.position.set(wheel.position.x,.01,wheel.position.z);
+    patch.rotation.x=-Math.PI/2; root.add(patch);
+  }
+  const canvas=document.createElement('canvas');
+  canvas.width=384;canvas.height=90;
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const plate=new T.Mesh(plateGeometry,new T.MeshBasicMaterial({map}));
+  plate.rotation.y=Math.PI;
+  const car=cars[index];
+  plate.position.set(0,car.offroad?car.wheel+.355:.48,-car.length/2-.036);
+  body.add(plate);
+  return {root,body,wheels,materials,glow,steering,driver,index,plate};
 }
 
 export function customize(vehicle, kit={}) {
   const {materials,glow,index}=vehicle;
   const spec=cars[index];
   const wheels=kit.wheels??spec.defaultWheels??0, tint=kit.tint??spec.defaultTint??0;
-  materials.Paint.color.setHex(paintColors[kit.paint]??spec.color);
-  materials.Alloy.color.setHex([0xb7bfc6,spec.defaultWheels?0x20262d:0x323741,0xd2ad73][wheels]??0xb7bfc6);
+  materials.Paint.color.setHex(kit.paint===18?0x48ffe2:paintColors[kit.paint]??spec.color);
+  const finish=kit.finish??0;
+  materials.Paint.metalness=[.43,.14,.79][finish]??.43;
+  materials.Paint.roughness=[.235,.68,.165][finish]??.235;
+  materials.Paint.clearcoat=finish===1?.05:.92;
+  const seats=materials['Seat upholstery']??materials['Cognac leather']??materials.Leather;
+  if(seats) seats.color.setHex([0x242931,0x965334,0xc3b9a1,0x873336][kit.seats??0]);
+  const texture=vehicle.plate.material.map;
+  const ctx=texture.image.getContext('2d');
+  ctx.fillStyle='#e6edf4';ctx.fillRect(0,0,384,90);
+  ctx.fillStyle='#13202a';ctx.font='bold 75px monospace';ctx.textAlign='center';
+  ctx.fillText(kit.plate||'PANIC',192,71,354);
+  texture.needsUpdate=true;
+  materials.Alloy.color.setHex([0xb7bfc6,spec.defaultWheels?0x20262d:0x323741,0xd2ad73,0x986043,0xd9efff][wheels]??0xb7bfc6);
   for (const pivot of vehicle.wheels) {
     let spokeIndex=0;
     for (const part of pivot.children[0].children) {
       if (!/^Spoke/.test(part.name)) continue;
-      part.visible=wheels!==2 || spokeIndex%2===0;
-      part.scale.z=wheels===1&&!spec.defaultWheels ? 1.55 : wheels===2 ? 1.85 : 1;
+      part.visible=wheels===3?spokeIndex%3!==0:wheels!==2 || spokeIndex%2===0;
+      part.scale.z=wheels===4?.65:wheels===3?1.6:wheels===1&&!spec.defaultWheels ? 1.55 : wheels===2 ? 1.85 : 1;
       spokeIndex++;
     }
   }
-  materials.Glass.opacity=[.40,.57,.76][tint]??.40;
-  materials.Glass.color.setHex([0x657c8a,0x394959,0x1e2635][tint]??0x657c8a);
+  materials.Glass.opacity=[.52,.72,.87][tint]??.40;
+  materials.Glass.color.setHex([0x374956,0x223041,0x101520][tint]??0x657c8a);
   glow.visible=Boolean(kit.glow); glow.material.color.setHex(glowColors[kit.glow]??0);
 }
 
@@ -123,7 +150,7 @@ export function poseVehicle(vehicle,driving,options) {
   const spec=cars[vehicle.index];
   wheels.forEach((wheel,i)=>{
     wheel.rotation.y=wheelSteering(spec,driving.steer,i);
-    if(spec.footprint) wheel.position.y=spec.wheel+(driving.axleRise?.[i<2?0:1]??0);
+    wheel.position.y=spec.wheel+(driving.axleRise?.[i<2?0:1]??0);
     wheel.children[0].rotation.x=(driving.wheelTravel?.[i]??driving.travel)/spec.wheel;
   });
   const flash=Math.floor(performance.now()/390)%2===0;
@@ -138,45 +165,25 @@ export function removeVehicle(vehicle) {
   vehicle.root.removeFromParent();
   Object.values(vehicle.materials).forEach((material)=>material.dispose());
   vehicle.glow.material.dispose();
+  vehicle.plate.material.map.dispose(); vehicle.plate.material.dispose();
   vehicle.driver?.dispose();
 }
 
 export async function makeTraffic(index) {
-  if (!trafficModels.has(index)) {
-    trafficModels.set(index,Promise.all([model(index),MeshoptSimplifier.ready]).then(([source])=>{
-      source.updateMatrixWorld(true);
-      const buckets=new Map(), root=new T.Group(), distant=new T.Group();
-      source.traverse((part)=>{
-        if(!part.isMesh) return;
-        const geometry=part.geometry.clone().applyMatrix4(part.matrixWorld);
-        for (const key of Object.keys(geometry.attributes)) if (!['position','normal'].includes(key)) geometry.deleteAttribute(key);
-        const key=part.material;
-        if (!buckets.has(key)) buckets.set(key,[]);
-        buckets.get(key).push(geometry);
-      });
-      for (const [material,parts] of buckets) {
-        const geometry=mergeGeometries(parts);
-        parts.forEach((part)=>part.dispose());
-        if (!geometry) continue;
-        const mesh=new T.Mesh(geometry,material);
-        mesh.castShadow=material.name!=='Glass'; root.add(mesh);
-        if (MeshoptSimplifier.supported && geometry.index?.count > 150) {
-          const indices = Uint32Array.from(geometry.index.array);
-          const [reduced] = MeshoptSimplifier.simplify(indices, geometry.attributes.position.array, 3,
-            Math.floor(indices.length*.30/3)*3, .024, ['Permissive']);
-          const low = new T.BufferGeometry();
-          low.setAttribute('position',geometry.attributes.position);
-          low.setAttribute('normal',geometry.attributes.normal);
-          low.setIndex(new T.BufferAttribute(reduced,1));
-          low.computeBoundingSphere();
-          distant.add(new T.Mesh(low, material));
-        } else distant.add(new T.Mesh(geometry, material));
-      }
-      const lod=new T.LOD();
-      lod.addLevel(root,0);
-      lod.addLevel(distant,17,.12);
-      return lod;
-    }).catch((error)=>{trafficModels.delete(index);throw error;}));
-  }
-  return (await trafficModels.get(index)).clone(true);
+  const source=await model('traffic-'+index);
+  const root=source.clone(true);
+  root.traverse(part=>{if(part.isMesh)part.castShadow=part.material.name!=='Glass'});
+  return root;
+}
+
+export async function ghostCar(index,material){
+  const root=(await model(index)).clone(true);
+  root.traverse(part=>{
+    if(!part.isMesh)return;
+    part.visible=['Paint','Glass','Alloy','Tire','Tyre','Rubber','Headlight','BrakeLight'].includes(part.material.name);
+    part.material=material;
+    part.castShadow=false;
+  });
+  root.visible=false;
+  return root;
 }

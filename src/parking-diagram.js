@@ -15,8 +15,8 @@ export function drawParkingDiagram(canvas,car,level,accuracy,baySize) {
   ctx.moveTo(0,-bayLength*scale/2); ctx.lineTo(0,bayLength*scale/2);
   ctx.moveTo(-bayWidth*scale/2,0); ctx.lineTo(bayWidth*scale/2,0);
   ctx.stroke(); ctx.setLineDash([]);
-  ctx.translate(accuracy.lateral*scale,-accuracy.longitudinal*scale);
-  ctx.rotate(car.angle-level.bay[2]);
+  ctx.translate(-accuracy.lateral*scale,-accuracy.longitudinal*scale);
+  ctx.rotate(level.bay[2]-car.angle);
   const w=car.w*scale,d=car.d*scale;
   ctx.beginPath(); ctx.roundRect(-w/2,-d/2,w,d,5);
   ctx.fillStyle='#4294a9'; ctx.fill();

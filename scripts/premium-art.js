@@ -169,7 +169,7 @@ export function combineStaticBody(body) {
   }
 }
 
-export function buildCabinGlazing(body,spec,belt,{mesh,glass,dark,chrome}) {
+export function buildCabinGlazing(body,spec,belt,{mesh,glass,dark,chrome,paint}) {
   const w=spec.width/2, [rear,rearTop,frontTop,front]=spec.cabin;
   const boreal=spec.style==='boreal', helix=spec.style==='helix';
   const bottom=belt+.007, top=spec.roof-.083;
@@ -207,6 +207,9 @@ export function buildCabinGlazing(body,spec,belt,{mesh,glass,dark,chrome}) {
     pane([[x(hip),bottom,pillar-.020],[x(hip),bottom,rear],
       [x(head),top,rearTop],[x(head),top,pillarTop-.018]],'Rear side glass');
     edge([[x(hip),bottom,pillar],[x(head),top,pillarTop]],'Gloss B pillar',dark,.021);
+    edge([[x(hip),bottom,rear+.065],[x(head),top-.039,rearTop+.03]],'Sail panel',paint,helix?.077:.061);
+    edge([[x(head),top-.015,frontTop],[x(hip),bottom,front]],'A pillar',paint,.034);
+    edge([[x(head),top,rearTop],[x(head*1.02),top+.047,(rearTop+frontTop)/2],[x(head),top,frontTop]],'Roof edge',paint,.036);
     const frame=helix||boreal?dark:chrome;
     edge([[x(hip),bottom,rear],[x(head),roofLine,rearTop],[x(head),roofLine,frontTop],[x(hip),bottom,front]],
       'Window surround',frame,boreal?.011:.009);

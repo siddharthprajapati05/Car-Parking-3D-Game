@@ -92,7 +92,7 @@ export function sculptG82(spec) {
   // Closely spaced cross sections carry an inset door waist and a separate wheel cutout on either flank.
   const stations=[
     [-l,.819,.626,.768],[-2.235,.881,.669,.801],[-1.923,.916,.702,.824],
-    [rearAxle,w,.744,.856],[-.98,.917,.739,.856],[-.53,.884,.732,.855],
+    [rearAxle,w,.797,.893],[-.98,.929,.772,.88],[-.53,.884,.732,.855],
     [.07,.870,.723,.849],[.56,.892,.732,.860],[1.07,.918,.752,.868],
     [frontAxle,.942,.755,.852],[1.87,.930,.727,.809],[2.20,.889,.687,.768],[l,.835,.627,.731],
   ];
@@ -107,14 +107,14 @@ export function sculptG82(spec) {
       return value*(2*t3-3*t2+1)+m1*(t3-2*t2+t)+b[k]*(-2*t3+3*t2)+m2*(t3-t2);
     });
   }
-  const frontDepth=(x,y)=>l-.017-.112*(Math.abs(x)/w)**2-.032*((y-.508)/.30)**2;
+  const frontDepth=(x,y)=>l-.017-.157*(Math.abs(x)/w)**2-.032*((y-.508)/.30)**2;
   const rearDepth=(x,y)=>-l+.014+.074*(Math.abs(x)/w)**2+.018*((y-.52)/.26)**2;
   const depth=(z,x,y)=>z
     +T.MathUtils.smoothstep(z,l-.33,l)*(frontDepth(x,y)-l)
     +T.MathUtils.smoothstep(-z,l-.26,l)*(rearDepth(x,y)+l);
   function crown(z,f) {
     const [width,shoulder,top]=section(z);
-    const fender=.012*Math.exp(-((Math.abs(f)-.77)**2)/.028);
+    const fender=.022*Math.exp(-((Math.abs(f)-.77)**2)/.028);
     const power=.018*Math.exp(-((Math.abs(f)-.31)**2)/.017)*T.MathUtils.smoothstep(z,.72,1.14)*(1-T.MathUtils.smoothstep(z,1.88,2.28));
     const y=shoulder+(top-shoulder)*(1-Math.abs(f)**2.3)+fender+power;
     const x=width*f;
@@ -130,7 +130,7 @@ export function sculptG82(spec) {
     const [width,shoulder]=section(z);
     const sill=Math.min(rocker(z),shoulder-.034);
     const y=T.MathUtils.lerp(sill,shoulder,t);
-    const shape=.962+.038*t-.053*Math.sin(Math.PI*t)**2;
+    const shape=.962+.038*t-.032*Math.sin(Math.PI*t)**2;
     const x=side*width*shape;
     return [x,y,depth(z,x,y)];
   }
@@ -264,6 +264,10 @@ export function sculptG82(spec) {
     }
   }
 
+  if(spec.apex) {
+    for(const side of [-1,1]) trim(carbon,'Wing support',[[side*.51,.80,-2.16],[side*.51,1.013,-2.22]],.034);
+    surface(body,carbon,'Club wing',8,24,(u,v)=>[(v*2-1)*.865,1.017+.028*Math.cos(u*Math.PI)-.048*(v-.5)**2,-2.328+u*.227]);
+  }
   const [rear,rearTop,frontTop,front]=spec.cabin;
   const top=spec.roof-.072, base=.852;
   const rail=.594, hip=.729;
@@ -307,6 +311,8 @@ export function sculptG82(spec) {
         T.MathUtils.lerp(base,top-.020,v),T.MathUtils.lerp(pillarZ+.026,T.MathUtils.lerp(front,frontTop,v),u)),s<0);
       surface(body,glass,'Rear quarter glass',7,13,(u,v)=>side(T.MathUtils.lerp(hip,rail,v),T.MathUtils.lerp(base,top-.024,v),
         T.MathUtils.lerp(T.MathUtils.lerp(lowerRear,rearTop,v),pillarZ-.029,u)),s<0);
+      trim(paint,'Rear sail panel',[side(hip,base,lowerRear+.05),side(rail,top-.049,rearTop+.044)],.064);
+      trim(paint,'Front roof post',[side(hip,base,front),side(rail,top-.021,frontTop)],.034);
       trim(satin,'Window frame',[side(hip,base,lowerRear),side(rail,top-.019,rearTop),
         side(rail,top-.019,frontTop),side(hip,base,front)],.013);
       trim(shadow,'B-pillar',[side(hip,base,pillarZ),side(rail,top-.018,pillarZ-.019)],.027);

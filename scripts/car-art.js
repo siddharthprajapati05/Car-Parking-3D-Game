@@ -67,7 +67,7 @@ export function sculptCar(spec) {
   const belt=helix?.819:.873;
   const [,rearTop,frontTop,front]=spec.cabin;
   const shell=buildLuxuryShell(body,spec,paint,mesh);
-  buildCabinGlazing(body,spec,belt,{mesh,glass,dark,chrome});
+  buildCabinGlazing(body,spec,belt,{mesh,glass,dark,chrome,paint});
   skin(body, paint, 'Roof', [
     [rearTop-.13,.56*w,spec.roof-.13,spec.roof-.095],
     [rearTop,.69*w,spec.roof-.11,spec.roof-.025],
@@ -85,6 +85,9 @@ export function sculptCar(spec) {
       [mid+(frontTop-mid)*.54,.61*w,spec.roof-.031,spec.roof-.006],
       [frontTop-.064,.55*w,spec.roof-.049,spec.roof-.021],
     ]);
+  }
+  if(helix) {
+    skin(body,paint,'Lower bumper',[[l-.37,w*.88,.219,.42],[l-.16,w*.906,.231,.366],[l-.012,w*.748,.248,.32]]);
   }
   box(body, dark, 'Dashboard', 0,belt+.01,front-.20, w*1.40,.095,.23);
   box(body, dark, 'CenterConsole', 0,belt-.02,.04,.17,.12,.81);

@@ -24,7 +24,7 @@ export function parkingCheck(car, level) {
   const target=[car.x-destination[0],car.z-destination[1]];
   const distance = Math.hypot(...target);
   const [carSide,carFront] = axes(car.angle);
-  const heading = Math.atan2(-dot(carSide,target),-dot(carFront,target));
+  const heading = Math.atan2(dot(carSide,target),-dot(carFront,target));
   const alignment = Math.acos(Math.min(1,Math.abs(Math.cos(car.angle-angle))));
   const bayWidth=level.bayWidth??baySize.width;
   const bayLength=level.bayLength??baySize.length;
@@ -98,6 +98,14 @@ export function createDrive(spec, level) {
     tollHold:0, stopHold:0, staged:false, railImpact:null, railNotice:0, impact:null };
 }
 
+function impactPoint(car,box,label) {
+  const [side,front]=axes(box.angle);
+  const delta=[car.x-box.x,car.z-box.z];
+  const x=clamp(dot(side,delta),-box.w/2,box.w/2);
+  const z=clamp(dot(front,delta),-box.d/2,box.d/2);
+  return {x:box.x+x*side[0]+z*front[0],z:box.z+x*side[1]+z*front[1],label};
+}
+
 export function driveStep(car, spec, input, world, level, dt) {
   const wet = level.wet ? .75 : 1;
   const pedal = Number(input.has('throttle')) - Number(input.has('reverse'));
@@ -116,18 +124,22 @@ export function driveStep(car, spec, input, world, level, dt) {
   }
   const engaged = car.gear === 'D' ? 1 : car.gear === 'R' ? -1 : 0;
   const throttle = pedal === engaged && !brake ? pedal : 0;
+  const precision=input.has('precision');
   const oldSpeed = car.speed;
   car.brake = brake || car.gear === 'P';
   if (car.brake) car.speed = Math.sign(car.speed)*Math.max(0, Math.abs(car.speed)-dt*(7+1450/spec.mass)*wet);
-  else if (throttle) car.speed += throttle*spec.power*dt*Math.max(.2,1-Math.abs(car.speed)/14);
+  else if (throttle) {
+    if(precision&&Math.abs(car.speed)>1.39) car.speed=damp(car.speed,throttle*1.39,5,dt);
+    else car.speed+=throttle*spec.power*dt*(precision?.37:1)*Math.max(.2,1-Math.abs(car.speed)/14);
+  }
   else car.speed = damp(car.speed,0,engaged ? 1.12 : .58,dt);
   if((level.grade||level.bridges)&&!car.brake&&(throttle||Math.abs(car.speed)>.12)) {
     car.speed-=roadSlope(level,car.x,car.z,Math.sin(car.angle),Math.cos(car.angle))*dt*2.4;
   }
   if (Math.abs(car.speed)<.014) car.speed=0;
   car.speed = clamp(car.speed,-5.1,11.8);
-  const steering = Number(input.has('left')) - Number(input.has('right'));
-  car.steer = damp(car.steer, steering * .59/(1+Math.abs(car.speed)*.055), 8.5,dt);
+  const steering = (Number(input.has('left')) - Number(input.has('right'))) || -(input.axis??0);
+  car.steer = damp(car.steer, steering * (spec.offroad?.63:spec.style==='monarch'?.55:.59)/(1+Math.abs(car.speed)*.055), 8.5,dt);
   const angular = car.speed / spec.base * Math.tan(car.steer) * wet;
   car.slip = clamp((Math.abs(angular * car.speed)-2.2*wet)*.25,0,1);
   const change = angular*dt*(1-car.slip*.30);
@@ -155,25 +167,19 @@ export function driveStep(car, spec, input, world, level, dt) {
   car.railNotice=Math.max(0,car.railNotice-dt);
   const vehicleContact=world.obstacles.find((item)=>item.vehicle&&overlaps(next,item));
   const contact=vehicleContact??world.obstacles.find((item)=>item.cone&&overlaps(next,item));
-  if(contact) {
+  if(contact&&!level.free) {
     car.contact=contact.cone?'cone':'vehicle';
-    car.impact={x:contact.x,z:contact.z,label:contact.cone?'Cone':'Vehicle'};
+    car.impact=impactPoint(car,contact,contact.cone?'Cone':'Vehicle');
     car.hit=Math.max(.5,Math.abs(car.speed));
     car.speed=0;
     car.hold=0;
     return false;
   }
-  const barrier=world.obstacles.find((item)=>!item.vehicle&&!item.cone&&overlaps(next,item));
+  const barrier=contact??world.obstacles.find((item)=>!item.vehicle&&!item.cone&&overlaps(next,item));
   if (barrier) {
-    if (car.cooldown===0 && Math.abs(car.speed)>.28) {
+    if (!level.free&&car.cooldown===0 && Math.abs(car.speed)>.28) {
       car.hit=Math.abs(car.speed);
-      car.impact={x:barrier.rail?car.x:barrier.x,z:barrier.rail?car.z:barrier.z,label:barrier.rail?'Bridge rail':'Barrier'};
-      if(barrier.rail) {
-        const dx=Math.sin(barrier.angle),dz=Math.cos(barrier.angle);
-        const along=clamp((car.x-barrier.x)*dx+(car.z-barrier.z)*dz,-barrier.d/2,barrier.d/2);
-        car.impact.x=barrier.x+along*dx;
-        car.impact.z=barrier.z+along*dz;
-      }
+      car.impact=impactPoint(car,barrier,barrier.rail?'Bridge rail':'Barrier');
       car.railImpact=barrier.rail?{...barrier.rail,speed:Math.round(car.hit*3.6)}:null;
       car.railNotice=car.railImpact?4:0;
       car.damage=clamp(car.damage+Math.min(32,(1+car.hit*2.5)*spec.mass/1450),0,100);
@@ -203,7 +209,7 @@ export function driveStep(car, spec, input, world, level, dt) {
     rearRise=breakerRise(level.breakers,car.x-sine*axle,car.z-cosine*axle);
     car.speed=damp(car.speed,0,(frontRise+rearRise)*8,dt);
   }
-  if(spec.footprint) car.axleRise=[frontRise,rearRise];
+  car.axleRise=[frontRise,rearRise];
   car.bump=damp(car.bump,Math.max(overBump ? .067 : 0,(frontRise+rearRise)/2),level.breakers ? 17 : 14,dt);
   const bumpPitch=Math.atan2(rearRise-frontRise,spec.base);
   car.pitch=damp(car.pitch,clamp((car.speed-oldSpeed)/dt*.008,-.10,.10)+bumpPitch,level.breakers ? 14 : 9,dt);
@@ -212,7 +218,7 @@ export function driveStep(car, spec, input, world, level, dt) {
   const check=parkingCheck(car,level);
   const ready=!check.gate&&!check.pullUp&&check.inside&&check.aligned&&check.stopped;
   car.hold=ready?car.hold+dt:0;
-  return car.hold >= parkingHold;
+  return !level.free && car.hold >= parkingHold;
 }
 
 function breakerRise(breakers,x,z) {
@@ -237,4 +243,33 @@ export function clearance(car, obstacles, backwards) {
     }
     return Infinity;
   });
+}
+
+// Sample the perimeter in eight sectors. Positive local X is the driver's left.
+export function surround(car,obstacles) {
+  const sectors=Array(8).fill(Infinity);
+  const cos=Math.cos(car.angle),sin=Math.sin(car.angle);
+  const hw=car.w/2,hd=car.d/2;
+  for(const obstacle of obstacles) {
+    const dx=car.x-obstacle.x,dz=car.z-obstacle.z;
+    const reach=hd+hw+3+obstacle.w/2+obstacle.d/2;
+    if(Math.abs(dx)>reach||Math.abs(dz)>reach) continue;
+    const c=Math.cos(obstacle.angle),s=Math.sin(obstacle.angle);
+    const ox=dx*c-dz*s,oz=dx*s+dz*c;
+    const a=cos*c+sin*s,b=sin*c-cos*s;
+    for(let i=0;i<8;i++) {
+      const across=i===0||i===4;
+      const length=across?hw:i===2||i===6?hd*.68:hd*.16;
+      const x=across?0:i<4?-hw:hw;
+      const z=across?(i===0?hd:-hd):i===2||i===6?0:(i===1||i===7?hd-length:length-hd);
+      for(let k=-5;k<=5;k++){
+        const u=x+(across?k*length/5:0),v=z+(across?0:k*length/5);
+        const tx=Math.max(0,Math.abs(ox+a*u+b*v)-obstacle.w/2);
+        const tz=Math.max(0,Math.abs(oz-b*u+a*v)-obstacle.d/2);
+        const d=tx*tx+tz*tz;
+        if(d<9&&d<sectors[i]**2) sectors[i]=Math.sqrt(d);
+      }
+    }
+  }
+  return sectors;
 }

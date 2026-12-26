@@ -86,6 +86,16 @@ function yardFinish() {
     ctx.fillStyle=i%2?'#98897114':'#ffffff46';
     ctx.fillRect(noise()*512,noise()*512,1+noise()*2,1+noise()*2);
   }
+  // Irregular track pairs and stains vary across several bays.
+  for(let i=0;i<24;i++) {
+    const x=noise()*512, y=noise()*512;
+    ctx.fillStyle='#2d2b2920';
+    ctx.beginPath();ctx.ellipse(x,y,noise()*11,noise()*4,noise()*3,0,Math.PI*2);ctx.fill();
+  }
+  for(const delta of [0,55]){
+    ctx.strokeStyle='#30363719';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(130+delta,28);ctx.bezierCurveTo(112+delta,209,163+delta,282,315+delta,311);ctx.stroke();
+  }
   const map=new T.CanvasTexture(canvas);
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.colorSpace=T.SRGBColorSpace;
@@ -119,6 +129,16 @@ function bridgeFinish() {
   for(let i=0;i<4600;i++) {
     ctx.fillStyle=i%2?'#35292334':'#edc18a3c';
     ctx.fillRect(noise()*256,noise()*256,1+noise()*5,1);
+  }
+  // Irregular track pairs and stains vary across several bays.
+  for(let i=0;i<24;i++) {
+    const x=noise()*512, y=noise()*512;
+    ctx.fillStyle='#2d2b2920';
+    ctx.beginPath();ctx.ellipse(x,y,noise()*11,noise()*4,noise()*3,0,Math.PI*2);ctx.fill();
+  }
+  for(const delta of [0,55]){
+    ctx.strokeStyle='#30363719';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(130+delta,28);ctx.bezierCurveTo(112+delta,209,163+delta,282,315+delta,311);ctx.stroke();
   }
   const map=new T.CanvasTexture(canvas);
   map.wrapS=map.wrapT=T.RepeatWrapping;
@@ -154,7 +174,7 @@ function bridgeDeck(root,level,bridge,obstacles,shadows,plateMap) {
   for(const side of [-1,1]) {
     const offset=side*(width/2-.08);
     const [ox,oz]=at(length/2,offset);
-    obstacles.push({x:ox,z:oz,angle,w:.18,d:length,rail:{side:side<0?'left':'right',label:bridge.label}});
+    obstacles.push({x:ox,z:oz,angle,w:.18,d:length,rail:{side:side>0?'left':'right',label:bridge.label}});
     for(let i=0;i<count;i++) {
       const [px,pz]=at((i+.5)*size,offset);
       const height=roadHeight(level,px,pz);
@@ -199,7 +219,7 @@ function bridgeTurnMarkers(root,level,yellow,black) {
     const outside=bridge.width/2+.32;
     const x=exit.x-bridge.dz*side*outside,z=exit.z+bridge.dx*side*outside;
     const y=roadHeight(level,x,z);
-    const board=sign(root,side<0?'LEFT TURN':'RIGHT TURN','BRAKE BEFORE THE EXIT',x,y+1.65,z,angle+Math.PI,2.1);
+    const board=sign(root,side>0?'LEFT TURN':'RIGHT TURN','BRAKE BEFORE THE EXIT',x,y+1.65,z,angle+Math.PI,2.1);
     board.userData.onRoad=true;
     const post=box(root,black,x,y+.76,z,.08,1.52,.08);
     post.userData.onRoad=true;
@@ -347,7 +367,7 @@ function courseLandmarks(root,level,obstacle,accent,concrete,trim,glazing) {
       for(const side of [direction,-direction]) {
         const offset=point.width/2+width/2+1.15;
         const x=point.x+point.dz*side*offset,z=point.z-point.dx*side*offset;
-        if(Math.abs(x)>14.2||Math.abs(z)>halfDepth-2.8||Math.hypot(x-bx,z-bz)<6||
+        if(Math.abs(z-level.serviceLane)<width/2+1.7||Math.abs(x)>14.2||Math.abs(z)>halfDepth-2.8||Math.hypot(x-bx,z-bz)<6||
           (level.pullUp&&Math.hypot(x-level.pullUp[0],z-level.pullUp[1])<5)||
           samples.some((p)=>Math.hypot(p.x-x,p.z-z)<2.15+width/2)) continue;
         obstacle(tall?trim:concrete,x,z,width,width,tall?2.8:.37);
@@ -434,12 +454,13 @@ export function makeWorld(scene, level, quality, concreteTexture) {
   const backdrop=underground ? null : exteriorSky(level);
   scene.background=backdrop??new T.Color(level.sky);
   scene.environment=backdrop??scene.userData.studioEnvironment;
-  scene.fog = new T.FogExp2(level.sky,level.name==='Storm Channel'?.031:underground?.022:.013);
+  const fog=level.weather==='Fog',sunset=level.weather==='Sunset';
+  scene.fog = new T.FogExp2(fog?0xb9c9d1:level.sky,fog?.043:level.weather==='Heavy rain'?.031:underground?.022:.013);
   scene.environmentIntensity = underground ? .60 : .86;
-  const fill=new T.HemisphereLight(level.sky,0x514b43,midnight ? .79 : underground ? 1.8 : 2.4);
+  const fill=new T.HemisphereLight(level.sky,0x514b43,midnight ? .79 : underground ? 1.25 : 2.4);
   root.add(fill);
-  const main=new T.DirectionalLight(level.sun, midnight ? 1.25 : underground ? 1.75 : 3);
-  main.position.set(-17,27,9); root.add(main);
+  const main=new T.DirectionalLight(sunset?0xffb77d:level.sun, fog?1.55:midnight ? 1.25 : underground ? 1.32 : 3);
+  main.position.set(-17,sunset?13:27,9); root.add(main);
   const shadows = quality !== 'Low';
   main.castShadow=shadows;
   const size=quality==='High'?2048:1024;
@@ -450,8 +471,8 @@ export function makeWorld(scene, level, quality, concreteTexture) {
   const stone=concreteTexture.clone();
   stone.repeat.set(3,1);
   const yard=yardFinish();
-  yard.repeat.set(84/3.2,groundDepth/3.2);
-  const surface=mat(midnight?0xa2a3a9:level.wet?0xd0d3d6:0xfffaf1,level.wet?.35:.77,.02,{map:yard});
+  yard.repeat.set(84/14,groundDepth/14);
+  const surface=mat(midnight?0x666e79:level.wet?0x74818a:underground?0x77818a:0xa6a9a7,level.wet?.24:.69,.02,{map:yard});
   const ground=new T.PlaneGeometry(84,groundDepth,1,level.grade?Math.ceil(groundDepth*2):1);
   ground.rotateX(-Math.PI/2);
   const vertices=ground.attributes.position;
@@ -478,7 +499,19 @@ export function makeWorld(scene, level, quality, concreteTexture) {
     obstacles.push({x,z,w,d,angle:0});
     return mesh;
   }
-  for (const x of [-16,16]) obstacle(concrete,x,0,.45,halfDepth*2,underground ? 3.5 : .53);
+  for (const x of [-16,16]) {
+    if(level.crossing) {
+      // Leave real openings for the two moving traffic lanes.
+      for(const [start,end] of [[-halfDepth,1.62],[7.76,halfDepth]])obstacle(concrete,x,(start+end)/2,.45,end-start,3.5);
+      box(root,trim,x,3.1,4.69,.47,.8,6.14);
+      obstacles.push({x,z:4.69,w:.45,d:6.14,angle:0});
+      box(root,black,x*1.45,1.5,4.69,.3,4,12);
+    } else if(level.serviceLane!==undefined){
+      const lane=level.serviceLane;
+      for(const [start,end] of [[-halfDepth,lane-1.75],[lane+1.75,halfDepth]])obstacle(concrete,x,(start+end)/2,.45,end-start,.53);
+      obstacles.push({x,z:lane,w:.45,d:3.5,angle:0});
+    } else obstacle(concrete,x,0,.45,halfDepth*2,underground ? 3.5 : .53);
+  }
   for (const z of [-halfDepth,halfDepth]) obstacle(concrete,0,z,32,.5,underground ? 3.5 : .49);
   for (let x=-12;x<=12;x+=3) {
     for (const z of [3-halfDepth,halfDepth-5]) {
@@ -488,6 +521,12 @@ export function makeWorld(scene, level, quality, concreteTexture) {
   }
   for (let z=-11-extension;z<=15+extension;z+=4) line(root,white,-4.8,z,.069,1.63);
   for (const x of [-14.1,14.1]) line(root,yellow,x,0,.09,38+extension*2);
+  if(level.serviceLane!==undefined){
+    for(const side of [-1,1]){
+      const z=level.serviceLane+side*1.58;
+      for(let x=-19;x<=19;x+=1.4)line(root,yellow,x,z,.91,.12,.032);
+    }
+  }
   const arrow=new T.Shape();
   arrow.moveTo(-.065,-.75); arrow.lineTo(.065,-.75); arrow.lineTo(.065,.38);
   arrow.lineTo(.36,.14); arrow.lineTo(0,.78); arrow.lineTo(-.36,.14); arrow.lineTo(-.065,.38); arrow.closePath();
@@ -500,8 +539,18 @@ export function makeWorld(scene, level, quality, concreteTexture) {
   for (let i=0;i<11;i++) line(root,i%2?yellow:black,-13+i*.25,-2,.24,.39,.032);
   const bump = box(root,black,-11.75,.023,-2,2.8,.07,.41); bump.receiveShadow=true;
   if (underground) {
-    // Keep the southern edge open to the follow camera.
-    const ceiling=box(roof,wall,0,4.0,-10,32,.45,25+extension*2);
+    const vent=mat(0x2b3540,.45,.4);
+    for(const x of [-10,10]) {
+      box(root,vent,x,2.84,-21.66-extension,3.6,.81,.13);
+      for(let i=0;i<7;i++) box(root,concrete,x,2.52+i*.10,-21.57-extension,3.49,.037,.075);
+      box(roof,vent,x*.53,3.72,0,.52,.29,halfDepth*2);
+      box(roof,yellow,x*.53,3.568,0,.046,.014,halfDepth*2);
+    }
+    for(let i=0;i<9;i++) {
+      const label=sign(root,'A'+String(i+1).padStart(2,'0'),'PARKING',-11.14+i*2.93,.022,5.93-halfDepth,0,1.67);
+      label.rotation.x=-Math.PI/2;
+    }
+    const ceiling=box(roof,wall,0,4.15,0,32,.45,45+extension*2);
     ceiling.receiveShadow=true;
     const beams=extension?Array.from({length:Math.ceil(halfDepth/4)},(_,i)=>3-halfDepth+i*8):[-19,-11,-3,5,13,19];
     for (const z of beams) {
@@ -509,7 +558,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
       const pipe=box(roof,mat(0x5d342b,.55,.35),0,3.49,z+.36,32,.09,.095);
       pipe.castShadow=false;
       for (const x of [-13.4,-6.8,8.8,13.4]) {
-        if (x === 8.8 && z === -3) continue;
+        if (x === 8.8 && z === -3 || level.crossing&&z===5) continue;
         if(extension&&(Math.hypot(x-level.bay[0],z-level.bay[1])<4.5||
           (level.pullUp&&Math.hypot(x-level.pullUp[0],z-level.pullUp[1])<4))) continue;
         if(level.course?.samples.some((p)=>Math.hypot(p.x-x,p.z-z)<level.course.width/2+(level.bridges?1.65:.8))) continue;
@@ -521,7 +570,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
       for (const x of [-10,0,10]) {
         box(roof,trim,x,3.53,z+.64,2.17,.11,.22);
         box(roof,fluorescent,x,3.46,z+.64,2.04,.035,.13);
-        pool(root,x,z+.64,8,7,midnight && x===10 ? 0xef9e67 : 0x8ec5e1);
+        pool(root,x,z+.64,5.7,5,midnight && x===10 ? 0xef9e67 : 0x56869e);
       }
     }
     box(root,blue,0,1.06,-21.72-extension,31,.26,.025);
@@ -546,6 +595,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
     sign(root,level.replaceTraffic?level.name.toUpperCase():level.type==='airport'?'TERMINAL W':level.type==='mall'?'MARKET PLAZA':'HARBOR AVE', 'PARKING   →',2.8,4.1,-23.75-extension,0,6);
     const poleGeo=new T.CylinderGeometry(.048,.08,4.8,10);
     for (const x of [-12,12]) for (const z of [-13-extension,0,13+extension]) {
+      if(Math.abs(z-level.serviceLane)<1.9)continue;
       const pole=new T.Mesh(poleGeo,trim); pole.position.set(x,2.4,z); root.add(pole);
       box(root,concrete,x,.15,z,.54,.30,.54);
       box(root,trim,x*.96,4.79,z,1.32,.08,.22);
@@ -565,6 +615,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
     const tollDistance=tollGate&&samples.find(({x,z})=>x===tollGate[0]&&z===tollGate[1]).distance;
     const tollPassage=tollGate?samples.filter(({distance})=>distance>=tollDistance-5&&distance<=tollDistance+10):[];
     function coneAt(x,z) {
+      if(Math.abs(z-level.serviceLane)<1.55)return;
       if(tollPassage.some((point)=>Math.hypot(x-point.x,z-point.z)<2.6)) return;
       if(cones.some(([cx,cz])=>(cx-x)**2+(cz-z)**2<.27**2)) return;
       cones.push([x,z]);
@@ -698,6 +749,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
     const curb=mat(0xa0a39b,.85,.01,{map:stone});
     const sidewalk=mat(0x7a817e,.93,.02,{map:stone});
     for(const x of [-15.3,15.3]) {
+      if(level.serviceLane!==undefined)continue;
       box(root,sidewalk,x,.10,0,1.08,.2,42+extension*2);
       box(root,curb,x*.965,.106,0,.17,.21,42+extension*2);
       for(let z=2-halfDepth;z<=halfDepth-2;z+=2.1) line(root,black,x,z,1,.018,.209);
@@ -742,11 +794,12 @@ export function makeWorld(scene, level, quality, concreteTexture) {
       for(const z of [-9,-7.7,-6.4,-5.1,-3.8]) line(root,white,12.0,z,2.98,.30,.023);
     }
   }
-  const patch=mat(0x257c79,.82,.03,{transparent:true,opacity:.26,depthWrite:false});
+  bay.visible=!level.free;
+  const patch=mat(0x257c79,.82,.03,{transparent:true,opacity:.51,depthWrite:false});
   line(bay,patch,0,0,bayWidth-.06,bayLength-.04,.022);
   for (const x of [-bayWidth/2,bayWidth/2]) {
-    line(bay,routePaint,x,0,.105,bayLength+.06,.029);
-    line(bay,teal,x,0,.055,bayLength+.02,.042);
+    line(bay,routePaint,x,0,.205,bayLength+.06,.029);
+    line(bay,teal,x,0,.11,bayLength+.02,.042);
     for (const end of [-1,1]) {
       line(bay,routePaint,x*.81,end*bayLength/2,.66,.12,.029);
       line(bay,teal,x*.81,end*bayLength/2,.61,.073,.043);
@@ -772,7 +825,11 @@ export function makeWorld(scene, level, quality, concreteTexture) {
       mark.userData.onRoad=true;
     }
   }
-  pool(bay,0,0,4.5,7,0x36d3bf);
+  const chevron=new T.Mesh(arrowGeometry,teal);
+  chevron.rotation.set(-Math.PI/2,signSide===1?Math.PI:0,0,'YXZ');
+  chevron.position.set(0,.046,-signSide*bayLength*.28);
+  bay.add(chevron);
+  pool(bay,0,0,4.5,7,0x208c80);
   const parked = underground ? [[4,-17,0],[-10,-17,0],[11,-17,Math.PI],[10,17,Math.PI],[-10,17,0]]
     : [[-10,-18,0],[10,-18,Math.PI],[11,16,Math.PI],[-10,17,0],[4,17,0]];
   const traffic=(level.replaceTraffic?[]:parked).map(([x,z,angle],i)=>[x,z,angle,trafficCarIds[[0,1,3,2,4][i]]]);
@@ -780,7 +837,7 @@ export function makeWorld(scene, level, quality, concreteTexture) {
   const wetPatches=[];
   if (level.wet) {
     const rng=rand(60);
-    const puddle=mat(0x637e97,.12,.61,{transparent:true,opacity:.22,depthWrite:false});
+    const puddle=mat(0x637e97,.12,.61,{transparent:true,opacity:.43,depthWrite:false});
     const geometry=new T.CircleGeometry(1,18);
     for (let i=0;i<47;i++) {
       const mesh=new T.Mesh(geometry,puddle);
@@ -850,15 +907,21 @@ export function makeStudio(scene) {
   scene.background=new T.Color(0x131b24);
   scene.environment=scene.userData.studioEnvironment;
   scene.fog=new T.FogExp2(0x131b24,.031);
-  scene.environmentIntensity=1.38;
-  root.add(new T.HemisphereLight(0xc9e5ff,0x5c5153,2.1));
+  scene.environmentIntensity=.92;
+  root.add(new T.HemisphereLight(0xc9e5ff,0x5c5153,1.15));
   for (const [x,y,z,color,power] of [[-5,8,5,0xe4f2ff,3.0],[3,5,-5,0x79c5df,3.1],[5,2,3,0xffb39c,.8]]) {
     const light=new T.DirectionalLight(color,power);
     light.position.set(x,y,z); root.add(light);
+    if(x===-5) {
+      light.castShadow=true;
+      Object.assign(light.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:22});
+      light.shadow.mapSize.set(1024,1024);
+      light.shadow.normalBias=.012;
+    }
   }
   const ground=box(root,mat(0x202932,.36,.28),0,-.17,0,70,.2,70); ground.receiveShadow=true;
-  const platform=new T.Mesh(new T.CylinderGeometry(4.15,4.25,.19,100),mat(0x414b55,.29,.52));
-  platform.position.y=-.095; root.add(platform);
+  const platform=new T.Mesh(new T.CylinderGeometry(4.15,4.25,.19,100),mat(0x28343e,.42,.32));
+  platform.receiveShadow=true; platform.position.y=-.095; root.add(platform);
   const ring=new T.Mesh(new T.TorusGeometry(4.14,.021,8,100),new T.MeshBasicMaterial({color:0x55e7dc}));
   ring.rotation.x=Math.PI/2; root.add(ring);
   const strips=mat(0xb4e1ee,.26,.2,{emissive:0x7dacbb,emissiveIntensity:2.0});
@@ -878,7 +941,7 @@ export function makeStudio(scene) {
     box(root,strips,x,5.28,-2.1,.89,.06,5.80);
   }
   batchBoxes(root);
-  pool(root,0,0,7,7,0x507787);
+  pool(root,0,0,7,7,0x162532);
   return {root};
 }
 

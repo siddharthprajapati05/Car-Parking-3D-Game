@@ -1,0 +1,136 @@
+/* Desktop driving, showroom and progression screens */
+.desktop {
+  --accent:#59f3ce;
+  --edge:clamp(16px,2.35vw,40px);
+  --surface:linear-gradient(125deg,#16242ff5,#0d171ff5);
+  background:#091118;
+}
+.desktop #main{padding:0;width:100%;max-width:none}
+.desktop #viewport{border:0;border-radius:0;height:calc(100dvh - 118px);max-height:none}
+.desktop .topbar{height:68px;background:#0d171f}
+.desktop .brand-icon{background:var(--accent);transform:skew(-6deg);border-radius:9px}
+.desktop .footer{padding:0 var(--edge);min-height:50px;border-top:1px solid #ffffff18}
+.desktop .nav button{font-size:12px;letter-spacing:.09em}
+.desktop .glass,.desktop #garage-ui .garage-info,.desktop #garage-ui .customize{background:var(--surface);border:1px solid #c0eaff32;box-shadow:0 12px 30px #04080c38}
+.desktop .scene-heading{left:var(--edge);top:var(--edge)}
+.desktop .scene-heading h1{font-size:clamp(32px,4vw,64px);letter-spacing:-.055em}
+.desktop .vignette{background:linear-gradient(90deg,#06111cc9,#0c192220 36%,transparent 64%,#08121c35),linear-gradient(0deg,#06121cbd,transparent 32%,transparent 82%,#101d2966)}
+.desktop .mission{left:var(--edge);width:278px;top:clamp(136px,21vh,198px);padding:18px;border-radius:14px;max-height:calc(100% - clamp(136px,21vh,198px) - 16px);overflow:auto;pointer-events:auto}
+.desktop .mission h2{font-size:21px}
+.desktop .mission p,.desktop .mission .bay-route p{font-size:13px;line-height:1.42}
+.desktop .mission .run-goals{font-size:12px}
+.desktop .mission .bay-route strong{color:var(--accent);font-size:14px}
+.desktop .mission-reward{border-top:1px solid #ffffff20;padding-top:10px}
+.desktop .primary{background:var(--accent);color:#092121;font-size:14px;border-radius:9px}
+.desktop .primary:hover:enabled{background:#a1ffe4;transform:translateY(-1px)}
+.desktop .mission .primary{min-height:44px;justify-content:space-between;padding-inline:16px}
+.desktop .subtle{min-height:34px}
+.desktop #settings-button{min-height:30px}
+.desktop .mission p:empty{display:none}
+.desktop #mode-picker{margin:12px 0}
+.desktop #mode-picker label,.desktop #plate-label{font-size:12px;color:#bcced6;font-weight:650}
+.desktop #mode,.desktop #plate,.desktop #car-picker{width:100%;border-radius:6px;background:#1c2f3a;border:1px solid #799cad66;color:#eefff9;padding:8px;font:600 13px system-ui;margin-top:4px}
+.desktop #car-picker{margin:0}
+.desktop #mode-caption{margin:6px 0;font-size:12px}
+.desktop .view-controls{right:var(--edge);top:var(--edge)}
+.desktop .icon-button{border-radius:10px}
+.desktop .telemetry{bottom:20px;align-items:center}
+.desktop .gauge{width:70px;height:70px}
+.desktop .cluster{min-height:82px;padding:9px 14px}
+.desktop .gears span{width:24px;height:25px;font-size:12px}
+.desktop .stat span,.desktop .sensor span{font-size:10px}
+.desktop .stat{min-width:120px}
+.desktop .stat strong{font-size:21px}
+.desktop .view-name{right:var(--edge);bottom:20px}
+.desktop .bay-marker b{background:#0e2929;border:2px solid var(--accent);height:34px;width:34px;font-size:18px}
+.desktop .bay-marker span{font-size:10px;padding:4px 7px}
+.desktop .impact-marker b{background:#9d3727;border-color:#ff915d}
+.desktop.in-run .topbar,.desktop.in-run .footer{display:none}
+.desktop.in-run #viewport{height:100dvh}
+.desktop.in-run .vignette{background:linear-gradient(#08121c70,transparent 20%,transparent 69%,#08121c91)}
+.desktop .driving .mission{left:50%;top:20px;width:min(460px,53vw);padding:10px 13px;overflow:visible}
+.desktop .driving .mission #start{font-size:12px;padding:0 13px;min-height:32px}
+.desktop .driving .mission .bay-route p{font-size:15px;font-weight:700}
+.desktop .driving .mission .bay-route strong{font-size:12px}
+.desktop .driving .telemetry{bottom:32px}
+.desktop .driving .cluster{border-radius:18px}
+.desktop .driving .stat{padding:12px 16px}
+.desktop .driving .sensor{display:none}
+.desktop .driving .gears{margin:0}
+.desktop .driving .gears .selected{transform:scale(1.16)}
+.desktop #drive-badge,.desktop #steering{position:absolute;letter-spacing:.1em;font-size:11px;text-transform:uppercase;font-weight:800;text-shadow:0 2px 5px #000}
+.desktop #drive-badge{top:25px;left:var(--edge);max-width:19%;background:#0d1925cf;padding:9px 13px;border-left:3px solid var(--accent)}
+.desktop #steering{bottom:10px;left:50%;transform:translateX(-50%)}
+.desktop #directional,.desktop #alignment{position:absolute;bottom:24px;left:var(--edge);display:grid;justify-items:center;padding:12px;border-radius:14px;gap:7px;font-size:13px}
+.desktop #alignment{bottom:72px;left:auto;right:var(--edge);color:var(--accent)}
+.desktop #alignment canvas{width:115px}
+.desktop #radar{position:relative;width:72px;height:81px;display:grid;place-items:center}
+.desktop #radar b{background:#668699;border-radius:7px;width:25px;height:44px;display:grid;place-items:center}
+.desktop #radar i{position:absolute;top:4px;left:25px;transform-origin:11px 36px;width:22px;height:5px;border-radius:6px}
+.desktop #radar i:nth-child(2){transform:rotate(45deg)}
+.desktop #radar i:nth-child(3){transform:rotate(90deg)}
+.desktop #radar i:nth-child(4){transform:rotate(135deg)}
+.desktop #radar i:nth-child(5){transform:rotate(180deg)}
+.desktop #radar i:nth-child(6){transform:rotate(225deg)}
+.desktop #radar i:nth-child(7){transform:rotate(270deg)}
+.desktop #radar i:nth-child(8){transform:rotate(315deg)}
+.desktop .overlay-card{background:var(--surface);max-height:100%;overflow:auto}
+.desktop .overlay h1{font-size:clamp(30px,3.6vw,44px)}
+.desktop #paused .overlay-card{width:min(450px,100%)}
+.desktop #paused p{font-size:13px;color:#c0d1dc;margin:12px 0}
+.desktop #settings label{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #a8bfce2b;font-size:14px}
+.desktop input{accent-color:var(--accent)}
+.desktop input[type=checkbox]{width:18px;height:18px}
+.desktop #awards{display:flex;gap:6px;margin-bottom:16px;text-align:center}
+.desktop #awards div{font-size:12px;font-weight:700;flex:1;padding:7px 0;background:#263440;border-radius:8px;color:#a8becc}
+.desktop #awards b{display:block;font-size:27px}
+.desktop #awards .earned{color:#ffcf69}
+@media(prefers-reduced-motion:no-preference){
+  .desktop #awards .earned b,.desktop #result-detail{animation:collect .4s ease-out backwards}
+  .desktop #awards div:nth-child(2) b{animation-delay:.12s}
+  .desktop #awards div:nth-child(3) b{animation-delay:.24s}
+  @keyframes collect{from{opacity:0;transform:translateY(9px) scale(.8)}}
+}
+.desktop #levels-ui .overlay-card{width:min(965px,100%)}
+.desktop .level-option{grid-template-columns:62px 1fr auto;column-gap:12px;padding:10px}
+.desktop .level-option:disabled{opacity:.73;background:#182632}
+.desktop .level-option svg{grid-row:1/3;width:62px;height:54px;background:#0d1c27;border-radius:8px}
+.desktop .level-option span,.desktop .level-option b{grid-column:2;font-size:12px}
+.desktop .level-option b{font-size:15px}
+.desktop .level-option em{grid-column:3}
+.desktop .level-option .level-records{grid-column:1/-1}
+.desktop #badges{font-size:13px;color:var(--accent);margin-bottom:12px;overflow:auto;flex:none;max-height:25vh}
+.desktop #badges summary{cursor:pointer;font-weight:700}
+.desktop #badges p{font-size:12px;color:#b3c1ca;margin:6px 0}
+.desktop #badges .earned{color:#ffcf69}
+.desktop #garage-ui .garage-info,.desktop #garage-ui .customize{top:auto;left:var(--edge);bottom:116px;width:clamp(215px,21vw,290px);padding:16px;pointer-events:auto;overflow:auto;max-height:calc(100% - 143px)}
+.desktop #garage-ui .garage-info h2{font-size:clamp(22px,2.4vw,36px)}
+.desktop #garage-ui .customize{left:auto;right:var(--edge);width:240px;top:var(--edge);bottom:auto}
+.desktop #garage-ui .swatch{font-size:11px;min-width:29px;height:26px}
+.desktop #garage-ui .swatch-row{margin:7px 0}
+.desktop #garage-ui .swatch-row>span{font-size:12px;margin-bottom:4px}
+.desktop #garage-ui .view-name{display:none}
+.desktop #compare{font-size:12px;color:#b9cdd7;margin:10px 0}
+.desktop #test-drive{width:100%;color:var(--accent)}
+.desktop #garage-ui .showroom-views{bottom:120px;top:auto}
+.desktop #fleet{position:absolute;bottom:12px;display:flex;gap:7px;left:var(--edge);right:var(--edge);pointer-events:auto;overflow:auto;justify-content:safe center;padding:2px}
+.desktop #fleet button{flex:1;min-width:104px;max-width:153px;background:#11212ef2;border-radius:10px;border:1px solid #bccbd732;padding:4px 5px;display:grid;justify-items:center;align-content:center;gap:1px;color:#c3d4df}
+.desktop #fleet button[aria-pressed=true]{border-color:var(--accent);background:#15383b;color:var(--accent)}
+.desktop #fleet button:hover{border-color:#fff8}
+.desktop #fleet span{font-size:11px;font-weight:750}
+.desktop #fleet small{font-size:10px;color:#ffcf69}
+.desktop #fleet svg{height:33px;width:80px}
+@media(max-height:760px),(max-width:1060px){
+  .desktop .topbar{height:54px}
+  .desktop .footer{min-height:40px}
+  .desktop #viewport{height:calc(100dvh - 94px)}
+  .desktop .scene-heading{top:14px}
+  .desktop .scene-heading h1{font-size:32px;margin:4px 0}
+  .desktop #viewport:not(.driving) .mission{top:103px;max-height:calc(100% - 115px);padding:12px;width:243px}
+  .desktop #viewport:not(.driving) .telemetry{left:auto;right:var(--edge);transform:none}
+  .desktop #viewport:not(.driving) #view-name{display:none}
+  .desktop #garage-ui .customize{width:211px;padding:11px}
+  .desktop #garage-ui .swatch{min-width:25px;font-size:10px}
+  .desktop #garage-ui .scene-heading{display:none}
+  .desktop #drive-badge{display:none}
+}

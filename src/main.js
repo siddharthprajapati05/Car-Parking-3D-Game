@@ -4,19 +4,41 @@ import { baySize, levels, lotHalfDepth, roadHeight, tollWait, furthestUnlockedLe
 import { parkingManeuvers } from './level-designs.js';
 import { createDrive, driveStep, clearance, parkingCheck, parkingHold, practiceDrillResult } from './driving.js';
 import { makeWorld, makeStudio, studioReflection, disposeWorld, loadConcreteTexture, updateStopSignal, updateTollGate } from './world.js';
-import { makeVehicle, makeTraffic, customize, poseVehicle, placeOnRoad, removeVehicle } from './vehicles.js';
+import {dent,repair} from './damage.js';
+import {recordPose,ghostPose,loadReplay,saveReplay} from './ghost.js';
+import { makeVehicle, makeTraffic, ghostCar, customize, poseVehicle, placeOnRoad, removeVehicle } from './vehicles.js';
 import { DriveAudio } from './audio.js';
 import { connectPlatform, gameplay } from './platform.js';
 import { upcomingTurn, practiceNearImpact, improveRecords } from './drive-assist.js';
 import { drawParkingDiagram } from './parking-diagram.js';
 import './style.css';
+import {surround} from './driving.js';
+import {desktop, mountDesktop, preferences, routeMap, carPreview, pollController} from './desktop.js';
+import {careerPayout, replayReward, modes,challengeLevel,achievements,crossingCar,dayKey,recordChallenge,valetCars} from './challenges.js';
+import {bindPedals,drawMap,makeMirrors} from './instruments.js';
+import './instruments.css';
+mountDesktop();
 
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map((node)=>[node.id,node]));
 const gearLabels=[...document.querySelectorAll('[data-gear]')];
 const nav=[...document.querySelectorAll('[data-page]')];
 const sensorBars=[...ui.sensor.children];
 const controls=new Set();
+const touch=matchMedia('(any-pointer:coarse)').matches||!desktop;
+const pedals=[...ui.pedals.querySelectorAll('button')];
+const renderMirrors=makeMirrors(ui.mirrors);
+let mirrorOverride=null,restartLeft=0;
+document.body.classList.toggle('touch',touch);
+const fleet=carIds.filter(id=>desktop||!cars[id].apex);
+let mode='career',stage=0,day=dayKey(),valetElapsed=0,settingsOnly=false;
+let autoView=null,previousButtons=[],padInputs=[],padAxis=0;
+let moving=[],sectors=Array(8).fill(Infinity);
+const noClock=()=>mode==='free'||mode==='trial';
+const guidance=()=>desktop&&preferences.assist&&mode!=='hardcore';
+const missionTime=()=>mode==='sprint'?goalTime():level().time;
+const selectedCar=()=>mode==='trial'?showroomIndex:mode==='valet'?valetCars[stage]:data.selected;
 const keys=new Map();
+bindPedals(ui.pedals,keys,refreshControls);
 const audio=new DriveAudio();
 const names=['Chase cam','Cockpit','Top-down','Reverse cam'];
 const qualities=['Low','Medium','High'];
@@ -54,6 +76,38 @@ let page='drive', scenePage='', levelIndex=levels[data.lastLevel]?data.lastLevel
 let active=false, finished=false, loading=true, booted=false, loadVersion=0, cameraSnap=true, rain;
 let accumulator=0, lastFrame=0, lastRender=0, renderBudget=0, average=16.7, fallback=false, slowFor=0, fastFor=0;
 let projectionLights, practiceSection=null, overheadReturn=null, crashPractice=null, turnPreview=null, turnFraming=0;
+const ghostMaterial=new T.MeshBasicMaterial({color:0x65ecff,transparent:true,opacity:.17,depthWrite:false});
+let replay=null,ghost=null,recording=null,impactPulse=0;
+function clearGhost(){
+  ghost?.removeFromParent();
+  ghost=null;replay=null;recording=null;
+}
+function prepareReplay(){
+  clearGhost();
+  if(mode!=='career'||practiceSection)return;
+  recording=[];
+  recordPose(recording,drive,0);
+  const track=loadReplay(storage,levelIndex);
+  if(!track||!cars[track.car])return;
+  replay=track;
+  ghostCar(track.car,ghostMaterial).then(model=>{
+    if(replay!==track||ghost)return;
+    ghost=model;scene.add(ghost);
+    ui['ghost-badge'].textContent='Ghost · '+track.time.toFixed(1)+' s';
+  }).catch(()=>{ /* A missing optional model must not block a run. */ });
+}
+function moveGhost(){
+  if(!ghost)return;
+  const hideBadge=!active||!preferences.ghost;
+  if(ui['ghost-badge'].hidden!==hideBadge)ui['ghost-badge'].hidden=hideBadge;
+  const pose=active&&preferences.ghost&&ghostPose(replay,level().time-countdown);
+  const gap=pose?Math.hypot(drive.x-pose.x,drive.z-pose.z):0;
+  ghost.visible=gap>.8;
+  if(ghost.visible){
+    ghostMaterial.opacity=Math.min(.18,(gap-.8)*.06);
+    placeOnRoad(ghost,level(),pose.x,pose.z,pose.angle);
+  }
+}
 const markerPosition=new T.Vector3();
 const guides=new T.Group();
 const guideLines=[];
@@ -76,7 +130,7 @@ function updateSize() {
   camera.fov = w/h < .9 ? 65 : 53;
   camera.updateProjectionMatrix();
 }
-const level=()=>levels[levelIndex];
+const level=()=>challengeLevel(mode,levelIndex,stage,day);
 const spec=()=>cars[vehicle?.index??data.selected];
 const formatTime=(seconds)=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 const goalTime=()=>Math.floor(level().time*.65);
@@ -86,6 +140,8 @@ function showLoading(show,message) {
   ui.loading.querySelector('p').textContent=message||'Preparing the simulator';
 }
 function selectPage(name) {
+  ui.paused.hidden=true;
+  ui['settings-button'].hidden=!desktop||name!=='drive';
   page=name;
   for (const item of nav) {
     if (item.dataset.page===page) item.setAttribute('aria-current','page');
@@ -98,17 +154,40 @@ function selectPage(name) {
   if (page==='levels') renderLevelList();
 }
 function clearControl() {
-  controls.clear(); keys.clear();
+  controls.clear(); keys.clear(); padInputs=[]; padAxis=0; controls.axis=0;
+  for(const button of pedals)button.classList.remove('pressed');
 }
 function setActive(value) {
   active=Boolean(value);
   if(!active) clearControl();
   gameplay(active);
-  const label=active?'Pause session':finished?'Retry':'Start driving';
+  const label=active?'Pause':finished?'Retry':'Start driving';
   ui.start.firstElementChild.textContent=label;
   ui.start.title=label;
   ui.start.setAttribute('aria-label',label);
   ui.viewport.classList.toggle('driving',active);
+  document.body.classList.toggle('in-run',active);
+  ui.pedals.hidden=!touch||!active;
+  ui['ghost-badge'].hidden=true;
+  if(!active) {
+    ui.mirrors.hidden=true;
+    ui['route-map'].hidden=true;
+    ui['restart-count'].hidden=true;
+  }
+  ui['drive-extra'].hidden=!desktop||!active;
+  if(desktop&&!active&&audio.ctx){
+    audio.mix.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
+    audio.road.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
+    audio.ambience.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
+  }
+  ui['mode-picker'].hidden=!desktop||active||mode==='trial';
+  if(active&&desktop)ui.start.blur();
+  if(desktop&&page==='drive')updateSize();
+  if(active) {
+    ui.paused.hidden=true;
+    if(desktop&&drive?.gear==='R'&&cameraMode!==3)gearChanged();
+  }
+  ui['settings-button'].hidden=!desktop||page!=='drive'||finished;
 }
 
 function showPracticeOptions(select) {
@@ -118,26 +197,55 @@ function showPracticeOptions(select) {
 }
 
 function resetDrive(section) {
+  restartLeft=0;impactPulse=0;repair(vehicle);
+  ui.paused.hidden=true;
   practiceSection=section??null;
+  if(autoView) restoreView();
+  if(moving.length)updateTraffic(0);
+  if(mode==='hardcore'){cameraMode=1;orbit=0;zoom=1}
+  sectors.fill(Infinity);
   crashPractice=null; turnPreview=null; turnFraming=0;
-  drive=createDrive(spec(),level()); countdown=section?.time??level().time; finished=false; setIndicator(0);
+  drive=createDrive(spec(),level()); countdown=section?.time??missionTime(); finished=false; setIndicator(0);
   if(section) {
     Object.assign(drive,{x:section.x,z:section.z,angle:section.angle,gate:section.gate});
     if(section.gate>level().tollGate) drive.tollHold=tollWait;
     if(level().stop&&section.gate>level().stop.gate) drive.stopHold=level().stop.seconds;
   }
+  prepareReplay();
   headlights=['garage','night'].includes(level().type);
   ui.headlights.setAttribute('aria-pressed',String(headlights));
   ui['scene-tag'].textContent=`LEVEL ${String(levelIndex+1).padStart(2,'0')} · ${practiceSection?(practiceSection.finishGate===undefined?'PRACTICE':'BRIDGE DRILL'):parkingManeuvers[level().maneuver].label.toUpperCase()}`;
-  ui.location.textContent=level().name; ui['location-detail'].textContent=level().landmark;
-  ui.reward.textContent=practiceSection?'Practice':'+'+level().reward;
+  ui.location.textContent=level().name; ui['location-detail'].textContent=[level().landmark,level().weather,level().serviceLane!==undefined?'Cross traffic':''].filter(Boolean).join(' · ');
+  const cleared=Boolean(data.completed[levelIndex]);
+  ui.reward.textContent=practiceSection?'Practice':'+'+(cleared?replayReward(level()):level().reward);
+  document.querySelector('.mission-reward span').textContent=practiceSection?'':cleared?'replay reward':'base reward';
   ui['run-goals'].textContent=practiceSection?(practiceSection.finishGate===undefined?'Practice runs award no coins or goals.':'Clear the bridge exit without hitting a rail or cone.'):`Goals · Clean run · Centered finish · Under ${formatTime(goalTime())}`;
   showPracticeOptions(ui['start-practice']);
+  if(desktop) {
+    const score=data.challenges?.[mode==='daily'?mode:mode+'-'+(['traffic','valet'].includes(mode)?0:levelIndex)];
+    const best=score&&(mode!=='daily'||score.day===day)?' Best '+score.time.toFixed(1)+' s.':'';
+    ui['mode-caption'].textContent=mode==='career'?'':modes[mode][1]+best;
+    ui['start-practice'].hidden ||= mode!=='career';
+    ui['mode'].value=mode;
+    ui['drive-badge'].textContent=modes[mode][0]+'  /  '+(mode==='valet'?'Car '+(stage+1)+' of 3':level().name);
+    ui['scene-tag'].textContent=mode==='career'?ui['scene-tag'].textContent:modes[mode][0].toUpperCase();
+    if(mode!=='career'){
+      ui['run-goals'].textContent=mode==='trial'?modes.trial[1]:mode==='valet'?'Customer '+(stage+1)+' of 3 · '+spec().name:mode==='daily'?'UTC · '+day:'';
+      ui.reward.textContent=mode==='daily'?'+100':'';
+    }
+    document.querySelector('.mission-reward').hidden=mode!=='career';
+    document.querySelector('.mission h2').textContent=noClock()?spec().name:mode==='career'?'Find your bay':modes[mode][0];
+    ui.camera.disabled=mode==='hardcore';
+    ui['view-name'].hidden=mode==='hardcore';
+    document.querySelector('.sensor').hidden=!guidance();
+    ui['bay-arrow'].hidden=mode==='hardcore'||noClock();
+  }
   ui['result-ui'].hidden=true; distances=[Infinity,Infinity,Infinity];
   accumulator=0; cameraSnap=true; setActive(false); updateHud();
 }
 function detachScene() {
-  removeVehicle(vehicle); vehicle=null;
+  clearGhost();repair(vehicle);
+  moving=[]; removeVehicle(vehicle); vehicle=null;
   if (world) {
     world.traffic?.removeFromParent();
     disposeWorld(world); world=null;
@@ -146,7 +254,8 @@ function detachScene() {
   projectionLights?.removeFromParent(); projectionLights=null;
 }
 function makeRain() {
-  const points=new Float32Array(420*6);
+  const amount=level().weather==='Heavy rain'?1250:420;
+  const points=new Float32Array((ui.quality.value==='Low'?Math.floor(amount/3):amount)*6);
   const depth=(level().halfDepth??lotHalfDepth)+7;
   for(let i=0;i<points.length;i+=6) {
     points[i]=(Math.random()-.5)*58; points[i+1]=Math.random()*14; points[i+2]=(Math.random()*2-1)*depth;
@@ -167,16 +276,16 @@ function lamps() {
   vehicle.root.add(group); return group;
 }
 
-async function openDrive({reset=true}={}) {
+async function openDrive({reset=true,restart=false}={}) {
   const version=++loadVersion;
   selectPage('drive'); setActive(false);
   if (scenePage==='drive' && world && vehicle && !reset && !loading) {
-    if(drive.contact) resetDrive();
+    if(finished) resetDrive();
     return;
   }
   showLoading(true);
   try {
-    const chosen=data.selected;
+    const chosen=selectedCar();
     const [car,texture]=await Promise.all([makeVehicle(chosen,{occupied:true}),loadConcreteTexture()]);
     if (version!==loadVersion) {removeVehicle(car);return;}
     detachScene(); vehicle=car;
@@ -186,21 +295,32 @@ async function openDrive({reset=true}={}) {
     world.traffic=new T.Group(); scene.add(world.traffic);
     const parkedWorld=world;
     await Promise.all(parkedWorld.parked.map(async ([x,z,angle,index])=>{
-      const model=await makeTraffic(settings==='Low'?0:index);
+      const model=await makeTraffic(index);
       if(version!==loadVersion || world!==parkedWorld) return;
       placeOnRoad(model,level(),x,z,angle);
-      if(settings==='Low') model.scale.set(cars[index].width/cars[0].width,1,cars[index].length/cars[0].length);
       parkedWorld.traffic.add(model);
       parkedWorld.obstacles.push({x,z,angle,w:cars[index].width,d:cars[index].length,footprint:cars[index].footprint,vehicle:true});
     }));
     if(version!==loadVersion) return;
-    if (level().type==='city' && settings!=='Low') makeRain();
+    if(mode==='traffic'||level().serviceLane!==undefined){
+      const trafficIds=mode==='traffic'?[5,3]:[3];
+      for(const [i,id] of trafficIds.entries()){
+        const model=await makeTraffic(id);
+        if(version!==loadVersion) return;
+        const obstacle={...crossingCar(i,0,level().serviceLane),w:cars[id].width,d:cars[id].length,vehicle:true};
+        world.traffic.add(model); world.obstacles.push(obstacle);
+        moving.push({model,obstacle});
+      }
+      updateTraffic(0);
+    }
+    if (level().type==='city') makeRain();
     scene.add(vehicle.root);
     customize(vehicle,data.kits[chosen]);
     projectionLights=lamps();
-    scenePage='drive'; cameraMode=0; orbit=0; zoom=1; overheadReturn=null;
+    scenePage='drive'; mirrorOverride=null; autoView=null; cameraMode=0; orbit=0; zoom=1; overheadReturn=null;
     resetDrive(); applyCamera(1); poseVehicle(vehicle,drive,{headlights,indicator,level:level()});
     showLoading(false);
+    if(restart)startCountdown();
   } catch (error) { failLoad(error,version); }
 }
 function failLoad(error,version) {
@@ -223,6 +343,7 @@ async function openGarage(change=false) {
   const version=++loadVersion;
   selectPage('garage'); setActive(false);
   if (!change) {showroomIndex=data.selected;showroomView='rotate';}
+  mode='career';stage=0;
   showLoading(true);
   try {
     const car=await makeVehicle(showroomIndex);
@@ -242,7 +363,7 @@ async function openGarage(change=false) {
 
 function startLevel(index) {
   if(!levels[index]||index>furthestUnlockedLevel(data.completed)) return;
-  levelIndex=index;
+  mode='career';stage=0;levelIndex=index;
   data.lastLevel=index;
   persist();
   openDrive();
@@ -274,6 +395,11 @@ function renderLevelList() {
     detail.textContent=`${parkingManeuvers[item.maneuver].label} · ${course}${item.tollGate===undefined?'':' · Toll gate'} · ${formatTime(item.time)}`;
     const prize=document.createElement('em');
     prize.textContent=locked?`Clear Level ${index}`:data.completed?.[index]?'Best '+data.completed[index]+' coins'+(data.medals?.[index]?` · ${data.medals[index]}/3 goals`:''):'+'+item.reward+' coins';
+    if(desktop){
+      button.append(routeMap(item));
+      if(locked) prize.textContent='Locked';
+      if(data.completed[index]) prize.textContent='★'.repeat(data.medals[index]??0)+'☆'.repeat(3-(data.medals[index]??0));
+    }
     button.append(name,detail,prize);
     const record=data.records?.[index];
     if(record&&!locked) {
@@ -291,6 +417,15 @@ function renderLevelList() {
     heading.textContent=chapters.get(index);
     return [heading,button];
   }));
+  if(desktop) {
+    const badges=achievements(data);
+    ui.badges.firstElementChild.textContent='Achievements   ·   '+badges.filter(a=>a[1]).length+' / '+badges.length;
+    ui.badges.lastElementChild.replaceChildren(...badges.map(([name,earned,description])=>{
+      const row=document.createElement('p');
+      row.textContent=(earned?'✓ ':'○ ')+name+'  ·  '+description;
+      row.classList.toggle('earned',earned);return row;
+    }));
+  }
   list.scrollTop=current.offsetTop>list.clientHeight*.5?current.offsetTop-34:0;
 }
 function renderGarage() {
@@ -301,22 +436,42 @@ function renderGarage() {
   ui['car-width'].textContent=`${car.width.toFixed(2)} m`;
   ui['car-weight'].textContent=`${car.mass.toLocaleString()} kg`;
   if(!ui['car-picker'].options.length) {
-    const fleet=document.createElement('optgroup'), sport=document.createElement('optgroup');
-    fleet.label='Off-road collection'; sport.label='Performance collection';
-    carIds.forEach((index)=>{
+    const offroad=document.createElement('optgroup'), sport=document.createElement('optgroup');
+    offroad.label='Off-road collection'; sport.label='Performance collection';
+    fleet.forEach((index)=>{
       const entry=cars[index];
       const option=document.createElement('option');
       option.value=String(index);option.textContent=entry.name;
-      (entry.style?sport:fleet).append(option);
+      (entry.style?sport:offroad).append(option);
     });
-    ui['car-picker'].append(fleet,sport);
+    ui['car-picker'].append(offroad,sport);
   }
   ui['car-picker'].value=String(showroomIndex);
   ui.equip.textContent=data.selected===showroomIndex?'Equipped':owned?'Equip vehicle':`Unlock · ${car.cost} coins`;
   ui.equip.disabled=data.selected===showroomIndex || (!owned && data.coins<car.cost);
   const kit=data.kits[showroomIndex]??{};
+  const badges=achievements(data);
+  if(desktop) {
+    ui.plate.value=kit.plate??'';
+    if(!owned&&car.apex){ui.equip.textContent='Clear Level 30 to unlock';ui.equip.disabled=true}
+    else if(!owned&&data.coins<car.cost) ui.equip.textContent=car.cost+' coins · Need '+(car.cost-data.coins)+' more';
+    const radius=entry=>entry.base/Math.tan(entry.offroad?.63:entry.style==='monarch'?.55:.59);
+    const diff=radius(car)-radius(cars[data.selected]);
+    ui.compare.textContent='Turn radius '+radius(car).toFixed(1)+' m'+(showroomIndex===data.selected?'': '  ·  '+Math.abs(diff).toFixed(1)+' m '+(diff<0?'tighter':'wider'));
+    ui.fleet.replaceChildren(...fleet.map(id=>{
+      const item=document.createElement('button');
+      item.setAttribute('aria-pressed',String(id===showroomIndex));
+      item.title=cars[id].name;
+      item.innerHTML=carPreview(cars[id]);
+      const name=document.createElement('span');name.textContent=cars[id].name;
+      const status=document.createElement('small');
+      status.textContent=data.selected===id?'Equipped':data.owned.includes(id)?'Owned':cars[id].apex?'Level 30':cars[id].cost+' coins';
+      item.append(name,status);item.onclick=()=>{if(!loading){showroomIndex=id;openGarage(true)}};
+      return item;
+    }));
+  }
   const defaults={
-    paint:paintColors.indexOf(car.color),wheels:car.defaultWheels??0,tint:car.defaultTint??0,glow:0,
+    finish:0,seats:0,paint:paintColors.indexOf(car.color),wheels:car.defaultWheels??0,tint:car.defaultTint??0,glow:0,
   };
   const colorStyle=(color)=>'#'+color.toString(16).padStart(6,'0');
   const options=[
@@ -325,6 +480,12 @@ function renderGarage() {
     ['Window tint','tint',['Clear','Smoke','Limo']],
     ['Underglow','glow',['Off',...glowColors.slice(1).map(colorStyle)],['Off','Ice','Violet','Mint','Red']],
   ];
+  if(desktop) {
+    options[1][2].push('Bronze','Ice');
+    options.splice(1,0,['Finish','finish',['Gloss','Matte','Metallic']]);
+    options.push(['Interior','seats',['Onyx','Tan','Ivory','Wine']]);
+    if(badges[6][1]){options[0][2].push('#48ffe2');options[0][3].push('Aurora')}
+  }
   ui.swatches.replaceChildren(...options.map(([label,name,values,labels])=>{
     const group=document.createElement('div'); group.className='swatch-row';
     const title=document.createElement('span'); title.textContent=label;
@@ -336,9 +497,11 @@ function renderGarage() {
       if(value.startsWith('#')) button.style.background=value;
       else button.textContent=value;
       button.setAttribute('aria-pressed',String((kit[name]??defaults[name])===i));
+      const unlock=name==='wheels'&&i>=3?i-1:name==='seats'&&i===3?4:0;
+      if(unlock&&!badges[unlock][1]){button.disabled=true;button.title=badges[unlock][2]}
       button.onclick=()=>{
         if(loading || vehicle.index!==showroomIndex) return;
-        const updated={...kit,[name]:i};
+        const updated={...data.kits[showroomIndex],[name]:i};
         data.kits[showroomIndex]=updated;
         customize(vehicle,updated); persist(); renderGarage();
       };
@@ -352,12 +515,13 @@ function updateHud() {
   if (!drive) return;
   const speed=Math.round(Math.abs(drive.speed)*3.6), seconds=Math.max(0,Math.ceil(countdown));
   const pad=(n)=>String(n).padStart(2,'0');
-  ui.timer.textContent=pad(Math.floor(seconds/60))+':'+pad(seconds%60);
+  ui.timer.textContent=noClock()?'∞':pad(Math.floor(seconds/60))+':'+pad(seconds%60);
   ui.speed.textContent=pad(speed);
   ui.gauge.style.setProperty('--speed',Math.min(speed/45,1)*275+'deg');
   ui.damage.textContent=Math.round(drive.damage)+'%';
   ui['damage-bar'].value=drive.damage;
   if (gearInHud!==drive.gear) {
+    if(desktop&&active)gearChanged();
     gearInHud=drive.gear;
     gearLabels.forEach((label)=>{
       const selected=label.dataset.gear===gearInHud;
@@ -400,7 +564,12 @@ function updateHud() {
       const along=dx*bridge.dx+dz*bridge.dz;
       return along>=-5&&along<=2&&Math.abs(dx*bridge.dz-dz*bridge.dx)<bridge.width/2;
     });
-    if(exitTurn) ui['bay-check'].textContent=`Brake · ${exitTurn.side<0?'Left':'Right'} turn at bridge exit`;
+    if(exitTurn) ui['bay-check'].textContent=`Brake · ${exitTurn.side>0?'Left':'Right'} turn at bridge exit`;
+  }
+  const crossing=level().serviceLane;
+  if(crossing!==undefined&&state==='gate'&&Math.abs(crossing-drive.z)<10&&
+    (crossing-drive.z)*Math.cos(drive.angle)>0){
+    ui['bay-check'].textContent='Yield to cross traffic · '+Math.round(Math.abs(crossing-drive.z))+' m';
   }
   if(level().bridgeTurns&&drive.railNotice>0&&drive.railImpact&&!check.toll) {
     const {side,speed}=drive.railImpact;
@@ -411,6 +580,15 @@ function updateHud() {
   progress.setAttribute('aria-label',check.toll||check.stop?'Stop progress':'Parking check progress');
   progress.value=check.toll?drive.tollHold/tollWait:check.stop?drive.stopHold/level().stop.seconds:drive.hold/parkingHold;
   ui['view-name'].lastElementChild.textContent=names[cameraMode].toUpperCase();
+  if(desktop) updateDesktopHud(check,state);
+  if(touch&&state==='route'&&levelIndex===0&&drive.travel<2&&mode==='career'){
+    ui['bay-check'].textContent=active?'Hold GO to move · STOP to brake':'Tap Start driving for touch controls';
+  }
+  ui['route-map'].hidden=!active||noClock()||mode==='hardcore'||(desktop&&!guidance())||check.near;
+  if(!ui['route-map'].hidden)drawMap(ui['route-map'],level(),drive,moving);
+  const mirrors=mirrorOverride??cameraMode===1;
+  ui['mirror-switch'].setAttribute('aria-pressed',String(mirrors));
+  ui.mirrors.hidden=!active||!mirrors;
 }
 
 function showParkingAccuracy() {
@@ -432,9 +610,11 @@ function finish(won,drillResult) {
   ui['impact-marker'].hidden=true;
   ui['parking-review'].hidden=true;
   ui['next-goal'].hidden=true;
+  ui.awards.hidden=true;
+  if(collision) ui['impact-marker'].lastElementChild.textContent=drive.impact.label;
+  if(mode!=='career'){finishChallenge(won);return}
   crashPractice=collision&&!drill?practiceNearImpact(level(),drive):null;
   ui['practice-crash'].hidden=!crashPractice;
-  if(collision) ui['impact-marker'].lastElementChild.textContent=drive.impact.label;
   ui['result-title'].textContent=drill?(won?'Bridge turn cleared':drillResult==='hit'?'Bridge drill interrupted':'Time expired'):won?(practiceSection?'Practice complete':'Parked successfully'):contact?(contact==='cone'?'Cone hit':'Vehicle contact'):drive.damage>=100?'Vehicle disabled':'Time expired';
   ui['next-level'].hidden=!won||practiceSection;
   ui['next-level'].firstChild.textContent=levelIndex===levels.length-1?'All levels ':`Play Level ${levelIndex+2} `;
@@ -450,25 +630,40 @@ function finish(won,drillResult) {
     ui['result-detail'].textContent='Restart the full level to earn coins and goals.';
     audio.effect(540,.36,.067);
   } else if(won) {
-    const points=level().reward+Math.floor(countdown*.22)+Math.round((100-drive.damage)*.28);
+
     const clean=drive.damage===0;
     const accuracy=showParkingAccuracy();
     const {centered}=accuracy;
     const targetTime=goalTime();
     const onTime=level().time-countdown<=targetTime;
     const goals=Number(clean)+Number(centered)+Number(onTime);
-    data.coins+=points;
+    const elapsed=level().time-countdown;
+    const isBest=elapsed<(data.records?.[levelIndex]?.fastest??Infinity);
+    const before=achievements(data);
+    const {points,bonus}=careerPayout(data,levelIndex,countdown,drive.damage,goals);
+    data.coins+=points+bonus;
     data.completed??={};
     data.completed[levelIndex]=Math.max(points,data.completed[levelIndex]??0);
     data.medals??={};
     data.medals[levelIndex]=Math.max(goals,data.medals[levelIndex]??0);
     data.records??={};
     data.records[levelIndex]=improveRecords(data.records[levelIndex],level().time-countdown,clean,accuracy);
+    if(desktop&&levelIndex===29&&!data.owned.includes(9)) data.owned.push(9);
     persist();
+    if(recording&&elapsed<(loadReplay(storage,levelIndex)?.time??Infinity)){
+      saveReplay(storage,levelIndex,{time:elapsed,car:vehicle.index,frames:recording});
+    }
     const nextGoal=!clean?'Finish a clean run':!centered?'Center the car in the bay':!onTime?`Finish in under ${formatTime(targetTime)}`:null;
     ui['next-goal'].hidden=!nextGoal;
     if(nextGoal) ui['next-goal'].textContent=`Next goal · ${nextGoal}`;
-    ui['result-detail'].textContent=`+${points} coins · ${goals}/3 goals · ${clean?'Clean run earned':'Clean run missed'} · ${centered?'Centered finish earned':'Centered finish missed'} · ${onTime?'Time goal earned':`Time goal missed (${formatTime(targetTime)})`}`;
+    ui['result-detail'].textContent=`+${points+bonus} coins · ${goals}/3 goals · ${clean?'Clean run earned':'Clean run missed'} · ${centered?'Centered finish earned':'Centered finish missed'} · ${onTime?'Time goal earned':`Time goal missed (${formatTime(targetTime)})`}`;
+    if(desktop){
+      const earned=achievements(data).filter((a,i)=>a[1]&&!before[i][1]).map(a=>a[0]);
+      ui.awards.hidden=false;
+      ui.awards.innerHTML=[['Clean run',clean],['Centered',centered],['Under '+formatTime(targetTime),onTime]].map(([label,yes])=>
+        '<div class="'+(yes?'earned':'')+'"><b>'+(yes?'★':'☆')+'</b>'+label+'</div>').join('');
+      ui['result-detail'].textContent='+'+(points+bonus)+' coins'+(bonus?' · 60 mastery bonus':'')+' · '+elapsed.toFixed(1)+' s'+(isBest?' · Personal best':'')+(earned.length?' · Unlocked '+earned.join(', '):'');
+    }
     audio.effect(540,.36,.067);
   } else if(contact) {
     ui['result-detail'].textContent=contact==='cone'?'Cone contact ended this run.':'Vehicle contact ended this run.';
@@ -510,17 +705,18 @@ function updateBayMarker() {
     const {x,z}=drive.impact;
     placeMarker(ui['impact-marker'],x,z,.85);
   }
-  if(page!=='drive'||finished) {marker.hidden=true;return;}
+  if(page!=='drive'||finished||noClock()||mode==='hardcore'||(desktop&&active&&!level().gates?.[drive.gate]&&drive.hold>0)) {marker.hidden=true;return;}
   const gate=level().gates?.[drive.gate];
   const pullUp=!gate&&level().pullUp&&!drive.staged;
   const [x,z]=gate??(pullUp?level().pullUp:level().bay);
   marker.firstElementChild.textContent=gate?drive.gate+1:pullUp?'↑':'P';
   marker.lastElementChild.textContent=gate&&drive.gate===practiceSection?.finishGate?'DRILL FINISH':gate?(drive.gate===level().tollGate?'TOLL GATE':drive.gate===level().stop?.gate?level().stop.label.toUpperCase():'CONE GATE'):pullUp?'PULL UP HERE':'TARGET BAY';
-  placeMarker(marker,x,z,1.5);
+  const compactMirrors=!ui.mirrors.hidden&&ui.render.clientHeight<560;
+  placeMarker(marker,x,z,compactMirrors?.55:1.5);
 }
 
 function updateGuides() {
-  guides.visible=page==='drive'&&cameraMode===3&&!collisionReview();
+  guides.visible=page==='drive'&&(!desktop||guidance())&&cameraMode===3&&!collisionReview();
   if (!guides.visible) return;
   let x=drive.x,z=drive.z,a=drive.angle;
   const track=spec().width*.44, tail=spec().length*.43;
@@ -542,7 +738,8 @@ function applyCamera(dt) {
   let yaw=drive?.angle??Math.PI;
   const review=collisionReview();
   if(scenePage==='garage') {
-    cameraPosition.set(Math.sin(.66+orbit)*7.3*zoom,2.24*zoom,Math.cos(.66+orbit)*7.3*zoom);
+    const distance=desktop?Math.max(6.04,9.2/camera.aspect)*zoom:7.3*zoom;
+    cameraPosition.set(Math.sin(.66+orbit)*distance,(desktop?1.78:2.24)*zoom,Math.cos(.66+orbit)*distance);
     cameraTarget.set(0,.81,0);
   } else if(review) {
     const {x,z}=drive.impact;
@@ -550,13 +747,13 @@ function applyCamera(dt) {
     cameraPosition.set(-3.1,8.6,-5.6).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw).add(cameraTarget);
   } else if(drive) {
     if(cameraMode===0) {
-      const defaultAngle=-.27+orbit;
+      const defaultAngle=(desktop&&active?0:-.27)+orbit;
       turnFraming=T.MathUtils.damp(turnFraming,active?(turnPreview?.amount??0):0,4,dt);
-      const distance=(8.2+1.65*turnFraming)*zoom;
+      const distance=((desktop?7.05:8.2)+1.65*turnFraming)*zoom;
       cameraPosition.set(Math.sin(defaultAngle)*distance,3.05+(zoom-1)*1.13+turnFraming,-Math.cos(defaultAngle)*distance);
       cameraTarget.set(0,.70,2.81+.5*turnFraming);
     } else if(cameraMode===1) {
-      cameraPosition.set(-.347,spec().roof-.12,.01);
+      cameraPosition.set(-.347,spec().roof-(desktop?.202:.12),.01);
       cameraTarget.set(Math.sin(orbit)*5,.72,Math.cos(orbit)*7.0);
     } else if(cameraMode===2) {
       cameraPosition.set(0,14.0*zoom,-.035);
@@ -579,7 +776,12 @@ function applyCamera(dt) {
   const blend=cameraSnap?1:1-Math.exp(-dt*(cameraMode===1||cameraMode===3 ? 13 : 6));
   camera.position.lerp(cameraPosition,blend);
   smoothedTarget.lerp(cameraTarget,blend); camera.lookAt(smoothedTarget);
-  if(world.roof) world.roof.visible=!review&&(cameraMode===1||cameraMode===3);
+  if(world.roof) world.roof.visible=!review&&(cameraMode===1||cameraMode===3||
+    (desktop&&cameraMode===0&&!level().grade&&!level().bridges&&camera.position.y<3.36));
+  if(impactPulse>0&&!review&&active){
+    camera.position.y+=Math.sin(impactPulse*35)*impactPulse*.085;
+    impactPulse=Math.max(0,impactPulse-dt*4);
+  }
   cameraSnap=false;
 }
 
@@ -588,20 +790,27 @@ const bindings={KeyW:'throttle',ArrowUp:'throttle',KeyS:'reverse',ArrowDown:'rev
 function refreshControls() {
   controls.clear();
   for(const action of keys.values()) controls.add(action);
+  for(const action of padInputs) controls.add(action);
+  controls.axis=padAxis;
+  if(touch)for(const button of pedals)button.classList.toggle('pressed',controls.has(button.dataset.input));
 }
 function toggleActive() {
   if(page!=='drive'||loading) return;
-  if(finished) resetDrive();
+  if(finished){ui.retry.click();return}
+  if(desktop&&active){pauseRun();return}
   audio.enable(); setActive(!active);
 }
 function nextCamera() {
-  if(page!=='drive'||loading) return;
+  if(page!=='drive'||loading||mode==='hardcore') return;
+  autoView=null;
   const next=(cameraMode+1)%names.length;
   overheadReturn=next===2?{mode:cameraMode,orbit,zoom}:null;
-  cameraMode=next; orbit=0; zoom=1; updateHud();
+  cameraMode=next; cameraSnap=true; orbit=0; zoom=1; updateHud();
 }
 function toggleOverhead() {
-  if(page!=='drive'||loading||finished) return;
+  if(page!=='drive'||loading||finished||mode==='hardcore') return;
+  autoView=null;
+  cameraSnap=true;
   if(cameraMode===2) {
     cameraMode=overheadReturn?.mode??0;
     orbit=overheadReturn?.orbit??0;
@@ -624,12 +833,17 @@ function toggleLights() {
 }
 window.addEventListener('keydown',(event)=>{
   if (event.altKey||event.metaKey||event.ctrlKey||page!=='drive'||loading||event.target instanceof HTMLSelectElement) return;
-  const action=bindings[event.code];
+  if(desktop&&!ui.paused.hidden){
+    if(event.code==='Escape'&&!event.repeat) closePause();
+    return;
+  }
+  const action=desktop&&event.code.startsWith('Shift')?'precision':bindings[event.code];
   if(action) {
     if(event.code==='Space'&&!active&&event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     if(event.repeat&&!keys.has(event.code)) return;
-    if (!active && !finished && action!=='brake') { audio.enable(); setActive(true); }
+    if(action==='precision'&&!active&&!finished){keys.set(event.code,action);return}
+    if (!active && !finished && action!=='brake' && action!=='precision') { audio.enable(); setActive(true); }
     if(active) {keys.set(event.code,action);refreshControls();}
   }
   if(event.repeat) return;
@@ -639,11 +853,15 @@ window.addEventListener('keydown',(event)=>{
     if(Math.abs(drive.speed)<.22) {drive.gear=gear;drive.shift=null;drive.speed=0;updateHud();}
   }
   if(event.code==='KeyC') nextCamera();
+  if(event.code==='KeyG'&&desktop){
+    ui.ghost.checked=!preferences.ghost;ui.ghost.oninput();
+  }
+  if(event.code==='KeyM')ui['mirror-switch'].click();
   if(event.code==='KeyV') toggleOverhead();
   if(event.code==='KeyL') toggleLights();
   if(event.code==='KeyQ') setIndicator(-1);
   if(event.code==='KeyE') setIndicator(1);
-  if(event.code==='Escape'&&active) setActive(false);
+  if(event.code==='Escape'&&active) desktop?pauseRun():setActive(false);
   if(event.code==='KeyR'&&drive) restartDrive();
 });
 window.addEventListener('keyup',(event)=>{keys.delete(event.code);refreshControls();});
@@ -653,7 +871,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden) clearContr
 const pointers=new Map();
 let dragging=null, pinch=0;
 ui.render.addEventListener('pointerdown',(event)=>{
-  if (loading||page==='levels') return;
+  if (loading||page==='levels'||!ui.paused.hidden) return;
   pointers.set(event.pointerId,[event.clientX,event.clientY]);
   if(pointers.size===1) dragging={id:event.pointerId,x:event.clientX};
   else dragging=null;
@@ -683,18 +901,23 @@ ui.render.addEventListener('wheel',(event)=>{
   event.preventDefault(); zoom=T.MathUtils.clamp(zoom+Math.sign(event.deltaY)*.09,.68,1.49);
 },{passive:false});
 ui.start.onclick=toggleActive;
-function restartDrive() {
-  if(loading||!drive) return;
-  if(practiceSection?.finishGate!==undefined) {resetDrive(practiceSection);toggleActive();}
-  else resetDrive();
+function startCountdown(){
+  restartLeft=1.5;
+  audio.enable();setActive(true);updateHud();
 }
-ui.restart.onclick=restartDrive;
-ui.retry.onclick=()=>{resetDrive();toggleActive();};
+function restartDrive(section=practiceSection) {
+  if(loading||!drive||page!=='drive')return;
+  if(mode==='valet'&&stage){stage=0;valetElapsed=0;openDrive({restart:true});return}
+  resetDrive(section);
+  startCountdown();
+}
+ui.restart.onclick=()=>restartDrive();
+ui.retry.onclick=()=>restartDrive(null);
 ui['practice-crash'].onclick=()=>{
   if(crashPractice) {resetDrive(crashPractice);toggleActive();}
 };
 ui['retry-bridge'].onclick=()=>{
-  if(level().bridgeTurns) {resetDrive(level().practice[0]);toggleActive();}
+  if(level().bridgeTurns)restartDrive(level().practice[0]);
 };
 for(const select of [ui['start-practice'],ui['practice-section']]) {
   select.onchange=()=>{
@@ -703,15 +926,24 @@ for(const select of [ui['start-practice'],ui['practice-section']]) {
   };
 }
 ui['next-level'].onclick=()=>{
+  if(mode!=='career'){
+    if(mode==='valet'&&stage<2&&!drive.contact&&drive.hold>=parkingHold){
+      valetElapsed+=missionTime()-countdown;stage++;openDrive();
+    }else chooseMode('career');
+    return;
+  }
   if(levelIndex===levels.length-1) {selectPage('levels');return;}
   startLevel(levelIndex+1);
 };
 ui.camera.onclick=nextCamera;
+ui['mirror-switch'].onclick=()=>{
+  if(!loading&&drive){mirrorOverride=!(mirrorOverride??cameraMode===1);updateHud()}
+};
 ui.headlights.onclick=toggleLights;
 ui['left-signal'].onclick=()=>setIndicator(-1);
 ui['right-signal'].onclick=()=>setIndicator(1);
 nav.forEach((item)=>item.onclick=()=>{
-  if(!booted||item.dataset.page===page) return;
+  if(!booted||item.dataset.page===page||!ui.paused.hidden||loading) return;
   if(item.dataset.page==='garage') openGarage();
   else if(item.dataset.page==='drive') openDrive({reset:scenePage!=='drive'});
   else {setActive(false); selectPage('levels');}
@@ -725,8 +957,8 @@ ui['car-picker'].onchange=()=>{
 };
 function browseGarage(direction) {
   if(loading) return;
-  const i=carIds.indexOf(showroomIndex);
-  showroomIndex=carIds[(i+direction+carIds.length)%carIds.length];
+  const i=fleet.indexOf(showroomIndex);
+  showroomIndex=fleet[(i+direction+fleet.length)%fleet.length];
   openGarage(true);
 }
 ui['car-prev'].onclick=()=>browseGarage(-1);
@@ -734,6 +966,7 @@ ui['car-next'].onclick=()=>browseGarage(1);
 ui.equip.onclick=()=>{
   if (loading) return;
   if (!data.owned.includes(showroomIndex)) {
+    if(cars[showroomIndex].apex) return;
     const cost=cars[showroomIndex].cost;
     if (data.coins<cost) return;
     data.coins-=cost; data.owned.push(showroomIndex);
@@ -759,8 +992,8 @@ ui.quality.onchange=()=>{
     disposeWorld(oldWorld);
     world=makeWorld(scene,level(),data.quality,concreteTexture);
     world.traffic=oldWorld.traffic;scene.add(world.traffic);world.obstacles=obstacles;
-    if(rain&&data.quality==='Low') {rain.removeFromParent();rain.geometry.dispose();rain.material.dispose();rain=null;}
-    if(!rain&&data.quality!=='Low'&&level().type==='city') makeRain();
+    if(rain) {rain.removeFromParent();rain.geometry.dispose();rain.material.dispose();rain=null;}
+    if(level().type==='city') makeRain();
   }
 };
 
@@ -769,6 +1002,8 @@ function animate(now) {
   const elapsed=lastFrame ? now-lastFrame : 16.7; lastFrame=now;
   const dt=Math.min(elapsed/1000,.08);
   if(!renderer||!vehicle||loading) return;
+  if(desktop&&page==='levels'&&now-lastRender<100)return;
+  if(desktop&&focused&&page==='drive')readPad();
   if(!document.hidden&&elapsed<120) {
     average=T.MathUtils.lerp(average,elapsed,.065);
     slowFor=average>23 ? slowFor+dt : Math.max(0,slowFor-dt);
@@ -777,16 +1012,29 @@ function animate(now) {
     if(fastFor>5) fallback=false;
   }
   const participating=active&&focused&&!document.hidden&&page==='drive';
-  if(participating) {
+  const hideCount=!active||restartLeft<=0;
+  if(ui['restart-count'].hidden!==hideCount)ui['restart-count'].hidden=hideCount;
+  if(participating&&restartLeft>0){
+    ui['restart-count'].textContent=Math.ceil(restartLeft*2);
+    restartLeft=Math.max(0,restartLeft-dt);
+  }else if(participating) {
     accumulator+=dt;
     const step=1/120;
     while(accumulator>=step) {
-      const parked=driveStep(drive,spec(),controls,world,level(),step);
+      if(moving.length)updateTraffic((practiceSection?.time??missionTime())-countdown);
+      let parked=driveStep(drive,spec(),controls,world,level(),step);
+      if(mode==='perfect'&&!parkingCheck(drive,level()).centered){parked=false;drive.hold=0}
       const drillResult=practiceDrillResult(drive,practiceSection);
       const won=parked||drillResult==='clear';
-      countdown-=step; accumulator-=step;
+      if(!noClock()) countdown-=step;
+      accumulator-=step;
+      if(recording)recordPose(recording,drive,level().time-countdown);
+      if(drive.hit>0&&drive.impact){
+        if(drive.contact!=='cone')dent(vehicle,drive);
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)impactPulse=Math.min(1,drive.hit/7);
+      }
       if(drive.hit>.3) audio.update(drive,true,controls.has('throttle'),Math.min(...distances));
-      if(won||drillResult==='hit'||drive.contact||countdown<=0||drive.damage>=100) {finish(won,drillResult);break;}
+      if(won||(mode==='hardcore'&&drive.damage>0)||drillResult==='hit'||drive.contact||countdown<=0||drive.damage>=100) {finish(won,drillResult);break;}
     }
   }
   const frameInterval=1000/(fallback?30:60);
@@ -796,20 +1044,27 @@ function animate(now) {
   const renderDt=Math.min(.09,lastRender?(now-lastRender)/1000:dt);
   lastRender=now;
   if(scenePage==='drive') {
+    moveGhost();
     updateTollGate(world,drive.tollHold,renderDt);
     updateStopSignal(world,drive.stopHold);
     poseVehicle(vehicle,drive,{headlights,indicator,level:level(),cockpit:cameraMode===1&&!collisionReview()});
     projectionLights.visible=headlights && ui.quality.value!=='Low';
     if(now-previousHud>95) {
-      distances=clearance(drive,world.obstacles,drive.gear==='R'); updateHud();
+      if(desktop) {
+        sectors=guidance()&&active?surround(drive,world.obstacles):Array(8).fill(Infinity);
+        distances=sectors;
+      } else distances=clearance(drive,world.obstacles,drive.gear==='R');
+      updateHud();
       previousHud=now;
     }
+    if(desktop)audio.environment(spec(),level(),indicator,participating);
     audio.update(drive,active&&participating,controls.has('throttle')||controls.has('reverse'),Math.min(...distances));
     updateGuides();
     if(rain) {
       const p=rain.geometry.attributes.position;
+      const fall=renderDt*(level().weather==='Heavy rain'?22:15);
       for(let i=0;i<p.count;i+=2) {
-        const y=(p.getY(i)-renderDt*15+14)%14;
+        const y=(p.getY(i)-fall+14)%14;
         p.setY(i,y); p.setY(i+1,y+.43);
       }
       p.needsUpdate=true;
@@ -817,12 +1072,13 @@ function animate(now) {
   } else {
     guides.visible=false;
     if(showroomView==='rotate'&&!pointers.size) vehicle.root.rotation.y+=renderDt*.22;
-    if(drive) audio.update(drive,false,false,Infinity);
+    if(drive){if(desktop)audio.environment(spec(),level(),0,false);audio.update(drive,false,false,Infinity)}
   }
   applyCamera(renderDt);
   camera.updateMatrixWorld();
   updateBayMarker();
   renderer.render(scene,camera);
+  renderMirrors(renderer,scene,vehicle,spec(),now,fallback||ui.quality.value==='Low');
 }
 
 async function boot() {
@@ -845,10 +1101,156 @@ async function boot() {
       mute(sdk.game.settings);
       sdk.game.addSettingsChangeListener?.(mute);
     }
-    loadSave(sdk); levelIndex=resumeLevel(data.lastLevel,data.completed); showroomIndex=data.selected;
+    loadSave(sdk);
+    Object.assign(preferences,data.preferences);
+    if(desktop){
+      audio.settings=preferences;
+      if(data.completed[29]&&!data.owned.includes(9)) data.owned.push(9);
+      setupDesktop();
+    }
+    levelIndex=resumeLevel(data.lastLevel,data.completed); showroomIndex=data.selected;
     ui.quality.value=qualities.includes(data.quality)?data.quality:defaultQuality;
     booted=true; updateSize(); showAudio(); persist();
     openDrive(); requestAnimationFrame(animate);
   } catch(error) { failLoad(error,loadVersion); }
 }
 boot();
+
+function updateTraffic(time){
+  moving.forEach(({model,obstacle},i)=>{
+    Object.assign(obstacle,crossingCar(i,time,level().serviceLane));
+    placeOnRoad(model,level(),obstacle.x,obstacle.z,obstacle.angle);
+  });
+}
+
+function updateDesktopHud(check,state){
+  const near=guidance()&&check.near&&!check.pullUp&&!noClock();
+  ui.alignment.hidden=!near;
+  if(near){
+    drawParkingDiagram(ui['live-diagram'],drive,level(),check,baySize);
+    const lateral=check.lateral*(level().course&&!level().pullUp?-1:1);
+    const depth=check.longitudinal*(level().course&&!level().pullUp?-1:1);
+    const cm=n=>Math.round(Math.abs(n)*100)+' cm';
+    ui.correction.textContent=check.alignment>Math.PI/24?'Straighten '+Math.round(check.alignment*180/Math.PI)+'°':
+      !check.aligned?'Face the other way':Math.abs(lateral)>.16?cm(lateral)+(lateral>0?' right':' left'):
+      Math.abs(depth)>.45?cm(depth)+(depth>0?' back':' forward'):'Centered';
+    if(!check.stopped&&check.inside) ui['bay-check'].textContent='Brake to park';
+  }
+  // The objective applies even with the optional sensor diagram turned off.
+  if(mode==='perfect'&&check.near&&!check.pullUp&&!check.centered) {
+    ui['bay-check'].textContent='Center the car before stopping';
+    ui['bay-distance'].textContent=near?ui.correction.textContent:'Within 16 cm sideways · 45 cm lengthwise · 7.5°';
+    ui['parking-hold'].hidden=true;
+  }
+  if(drive.gear==='R'&&state==='route'&&!noClock()) ui['bay-check'].textContent='Reversing · Space to brake';
+  if(noClock()){
+    ui['bay-check'].textContent=mode==='trial'?'Test drive · Esc to return':'Explore at your own pace';
+    ui['bay-distance'].textContent=spec().name;
+  } else if(mode==='traffic') {
+    if(!check.near) ui['bay-check'].textContent='Yield to crossing traffic';
+  } else if(mode==='hardcore') {
+    if(!check.toll&&!check.stop)ui['bay-check'].textContent='Cockpit only · Keep the car undamaged';
+    ui['bay-distance'].textContent=parkingManeuvers[level().maneuver].label;
+  } else if(state==='route'&&drive.gear!=='R'&&level()===levels[0]&&drive.travel<2) {
+    ui['bay-check'].textContent='Hold W to move · Space to brake';
+  }
+  ui.directional.hidden=!guidance();
+  const closest=Math.min(...sectors);
+  ui.nearest.textContent=closest===Infinity?'Clear':closest.toFixed(1)+' m';
+  Array.from(ui.radar.querySelectorAll('i')).forEach((node,i)=>{
+    node.style.background=sectors[i]<.52?'#ff776e':sectors[i]<1.35?'#ffc664':sectors[i]<3?'#5fe9db':'#385261';
+  });
+  ui.steering.textContent=(controls.has('precision')?'PRECISION   ·   ':'')+
+    (Math.abs(drive.steer)<.015?'Straight':Math.round(Math.abs(drive.steer)*180/Math.PI)+'° '+(drive.steer>0?'left':'right'));
+}
+function restoreView(){
+  if(!autoView)return;
+  ({cameraMode,orbit,zoom}=autoView);autoView=null;cameraSnap=true;
+}
+function gearChanged(){
+  audio.shift?.();
+  if(!desktop||mode==='hardcore'||!preferences.autoReverse)return;
+  if(drive.gear==='R'&&cameraMode!==3){
+    autoView={cameraMode,orbit,zoom};cameraMode=3;orbit=0;zoom=1;cameraSnap=true;
+  }else if(drive.gear!=='R')restoreView();
+}
+function pauseRun(settings=false){
+  if(loading||page!=='drive'||finished)return;
+  settingsOnly=settings;
+  setActive(false);
+  ui.paused.hidden=false;
+  ui['pause-title'].textContent=settings?'Settings':'Paused';
+  ui['pause-name'].textContent=modes[mode][0]+' · '+level().name;
+  ui.resume.textContent=settings?'Done':'Resume';
+  ui['reset-run'].hidden=settings;
+  ui['exit-run'].hidden=settings;
+  ui['exit-run'].textContent=mode==='trial'?'Return to garage':'End run';
+  ui.resume.focus();
+}
+function closePause(){
+  ui.paused.hidden=true;
+  if(!settingsOnly){audio.enable();setActive(true)}
+  else ui.start.focus();
+}
+function chooseMode(next){
+  stage=0;valetElapsed=0;day=dayKey();mode=next;
+  openDrive();
+}
+function setupDesktop(){
+  ui.mode.onchange=()=>{if(!loading)chooseMode(ui.mode.value);ui.mode.blur()};
+  ui['test-drive'].onclick=()=>{if(!loading)chooseMode('trial')};
+  ui.plate.oninput=()=>{
+    ui.plate.value=ui.plate.value.toUpperCase().replace(/[^A-Z0-9 -]/g,'');
+    const kit=data.kits[showroomIndex]??={};
+    kit.plate=ui.plate.value;
+    customize(vehicle,kit);persist();
+  };
+  ui.resume.onclick=closePause;
+  ui['settings-button'].onclick=()=>pauseRun(true);
+  ui['exit-run'].onclick=()=>{ui.paused.hidden=true;if(mode==='trial')openGarage(true);else chooseMode('career')};
+  ui['reset-run'].onclick=()=>restartDrive();
+  for(const key of Object.keys(preferences)){
+    const node=ui[key];
+    const prop=node.type==='checkbox'?'checked':'valueAsNumber';
+    node[prop]=preferences[key];
+    node.oninput=()=>{
+      preferences[key]=node[prop];data.preferences=preferences;persist();
+      if(!preferences.autoReverse)restoreView();
+      document.querySelector('.sensor').hidden=!guidance();
+    };
+  }
+  ui.quality.addEventListener('change',()=>ui.quality.blur());
+  window.addEventListener('blur',()=>{if(active)pauseRun()});
+}
+function readPad(){
+  let pad;
+  try {pad=navigator.getGamepads?.().find(p=>p?.mapping==='standard')}
+  catch { /* Some embedded pages restrict controller access. */ }
+  if(!pad&&!previousButtons.length)return;
+  const result=pollController(pad,previousButtons,[
+    ()=>{if(!ui.paused.hidden)closePause();else if(finished)ui.retry.click();else if(!active)toggleActive()},
+    nextCamera,()=>{if(!ui.paused.hidden)closePause();else toggleActive()},toggleOverhead,
+  ]);
+  previousButtons=pad?result.next:[];
+  padInputs=result.inputs;padAxis=result.axis;
+  refreshControls();
+}
+function finishChallenge(won){
+  const elapsed=missionTime()-countdown;
+  const total=valetElapsed+elapsed;
+  const more=mode==='valet'&&stage<2;
+  const score=won&&!more?recordChallenge(data,mode,['daily','valet','traffic'].includes(mode)?0:levelIndex,day,total):null;
+  if(score)persist();
+  ui['result-title'].textContent=won?(more?'Customer served':'Challenge complete'):drive.contact?'Contact made':countdown<=0?'Time expired':'Challenge failed';
+  ui['result-detail'].textContent=won?modes[mode][0]+' · '+total.toFixed(1)+' s'+(score?.best?' · Personal best':'')+
+    (score?.firstDaily?' · +100 coins':''):mode==='hardcore'?'Keep the car undamaged.':drive.contact?'Avoid cars and cones.':'Try the route again.';
+  if(won){showParkingAccuracy();audio.effect(620,.45,.08)}
+  ui['next-level'].hidden=false;
+  ui['next-level'].firstChild.textContent=won&&more?'Next customer ':'Career ';
+  ui.retry.textContent=mode==='valet'?'Restart shift':'Retry';
+  ui.retry.className=won?'subtle':'primary';
+  for(const id of ['practice-section','practice-crash','retry-bridge'])ui[id].hidden=true;
+  ui['result-ui'].hidden=false;
+  (won?ui['next-level']:ui.retry).focus();
+  updateHud();
+}

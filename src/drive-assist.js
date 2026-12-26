@@ -10,7 +10,7 @@ export function upcomingTurn(car,course,wet) {
   const ahead=samples.find((point)=>point.distance>=closest.distance+(wet?10:8));
   if(!ahead) return null;
   const turn=Math.atan2(ahead.dx*closest.dz-ahead.dz*closest.dx,ahead.dx*closest.dx+ahead.dz*closest.dz);
-  return Math.abs(turn)>=.43?{direction:turn<0?'Left':'Right',amount:Math.min(1,Math.abs(turn)/1.25)}:null;
+  return Math.abs(turn)>=.43?{direction:turn>0?'Left':'Right',amount:Math.min(1,Math.abs(turn)/1.25)}:null;
 }
 
 export function practiceNearImpact(level,car) {

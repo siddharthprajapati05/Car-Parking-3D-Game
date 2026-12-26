@@ -28,12 +28,12 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
   const pickup=spec.offroad==='summit';
   const linkedLights=spec.offroad==='scout';
   const angular=spec.offroad==='ridge';
-  const belt=r+.64;
+  const belt=r+.69;
   const roofY=spec.roof;
   const pillarsFront=axle-.46;
   const pillarsRear=pickup?-.79:-l+.33;
   const glassBottom=belt+.075, glassTop=roofY-.115;
-  const cabinWidth=w*.79;
+  const cabinWidth=w*.835;
 
   function rounded(parent,mat,name,x,y,z,width,height,depth,radius=.033) {
     const g=new RoundedBoxGeometry(width,height,depth,2,radius);
@@ -64,7 +64,7 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     const low=offset<arch?r+Math.sqrt(arch**2-offset**2):.46;
     const taper=Math.max(0,(Math.abs(z)-(l-.49))/.375);
     const shoulder=Math.exp(-((offset/.43)**2));
-    profile.push([z,w*(.90+shoulder*.036-taper*.10),Math.min(low,belt-.084),belt-taper*.051]);
+    profile.push([z,w*(.924+shoulder*.059-taper*.14),Math.min(low,belt-.084),belt-taper*.051]);
   }
   skin(body,paint,'Bodywork',profile);
   rounded(body,dark,'Frame',0,.425,0,w*1.37,.14,spec.length*.81,.04);
@@ -78,7 +78,7 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
   rounded(body,trim,'Rear aero valance',0,r-.015,tail+.020,w*1.68,.125,.061,.028);
   rounded(body,metal,'Satin skid plate',0,r-.021,nose+.003,w*.88,.042,.023,.012);
   const hoodDepth=l-.13-pillarsFront;
-  rounded(body,paint,'Power-dome hood',0,belt-.018,pillarsFront+hoodDepth*.5,w*1.62,.131,hoodDepth,.061);
+  rounded(body,paint,'Power-dome hood',0,belt-.018,pillarsFront+hoodDepth*.5,w*1.73,.148,hoodDepth,.073);
   for(const side of [-1,1]) {
     const crease=rounded(body,paint,'Hood shoulder',side*w*.38,belt+.033,pillarsFront+hoodDepth*.59,w*.31,.053,hoodDepth*.68,.021);
     crease.rotation.y=side*.038;
@@ -131,12 +131,48 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     rounded(body,reverse,'Reverse blade',side*w*.745,tailTop-.119,tail-.024,w*.137,.015,.017,.005);
   }
   const frontTop=pillarsFront-.247;
-  const rearTop=pillarsRear+.055;
+  const rearTop=pillarsRear+.143;
   pane('Windshield',[[-cabinWidth,glassBottom,pillarsFront+.006],[cabinWidth,glassBottom,pillarsFront+.006],
     [cabinWidth*.95,glassTop,frontTop],[-cabinWidth*.95,glassTop,frontTop]]);
   tube(body,trim,'Windscreen frame',[[-cabinWidth,glassBottom,pillarsFront],[cabinWidth,glassBottom,pillarsFront],
     [cabinWidth*.95,glassTop,frontTop],[-cabinWidth*.95,glassTop,frontTop],[-cabinWidth,glassBottom,pillarsFront]],.029);
-  rounded(body,roof,'Roof panel',0,roofY-.051,(frontTop+rearTop)/2,cabinWidth*2.095,.10,frontTop-rearTop+.13,.036);
+  rounded(body,roof,'Roof panel',0,roofY-.051,(frontTop+rearTop)/2,cabinWidth*2.10,.132,frontTop-rearTop+.21,.065);
+  // A closed belt rail and broad rear quarters tie the hardtop to the tub.
+  rounded(body,paint,'Cowl',0,belt+.012,pillarsFront,w*1.69,.174,.18,.055);
+  rounded(body,paint,'Tailgate shoulder',0,belt+.016,pillarsRear-.095,w*1.74,.21,.36,.068);
+  rounded(body,gloss,'Roof spoiler',0,roofY-.067,rearTop-.087,cabinWidth*2.01,.095,.219,.041);
+  rounded(body,brake,'High brake strip',0,roofY-.084,rearTop-.201,.53,.023,.014,.006);
+  rounded(body,trim,'Rear bumper',0,r+.01,tail+.065,w*1.91,.184,.17,.068);
+  rounded(body,metal,'Rear skid plate',0,r-.044,tail-.02,.82,.112,.047,.022);
+  rounded(body,trim,'Front bumper',0,r+.01,nose-.06,w*1.91,.162,.16,.069);
+  rounded(body,trim,'Air intake',0,r+.15,nose-.01,.79,.13,.04,.018);
+  for(let i=-4;i<=4;i++) rounded(body,metal,'Grille fin',i*.081,r+.15,nose+.016,.012,.096,.013,.005);
+  for(const side of [-1,1]) {
+    const sx=side*cabinWidth;
+    const span=pillarsFront-pillarsRear;
+    const mid=(pillarsFront+pillarsRear)/2;
+    rounded(body,paint,'Shoulder rail',sx,belt-.01,mid,.174,.225,span+.21,.071);
+    rounded(body,trim,'Window gasket',sx,belt+.097,mid,.112,.042,span+.12,.018);
+    rounded(body,paint,'Rear quarter',sx*.982,(glassBottom+glassTop)/2,pillarsRear+.106,
+      .138,glassTop-glassBottom+.133,pickup?.145:.333,.049).rotation.x=.20;
+    rounded(body,gloss,'B pillar',sx*.98,(glassBottom+glassTop)/2,mid+(short?-.22:0),
+      .093,glassTop-glassBottom+.058,.101,.025);
+    tube(body,paint,'A pillar',[[sx,glassBottom,pillarsFront],[sx*.95,glassTop,frontTop]],.049);
+    if(!pickup) {
+      rounded(body,trim,'Roof runner',sx*.79,roofY+.018,mid-.08,.059,.057,span*.78,.025);
+      rounded(body,gloss,'Rear glass seal',sx*.934,glassBottom-.008,pillarsRear-.025,.18,.07,.04,.018);
+    }
+    const doorX=side*w*.927;
+    rounded(body,paint,'Door skin',doorX-side*.039,belt-.248,0,.077,.547,axle*1.21,.038);
+    for(const z of [-axle*.60,axle*.60]) rounded(body,trim,'Door seam',doorX,belt-.215,z,.014,.54,.012,.005);
+    rounded(body,metal,'Handle',doorX+side*.027,belt-.092,-.585,.048,.044,.204,.017);
+    rounded(body,gloss,'Lower cladding',doorX,belt-.456,0,.072,.109,axle*1.19,.027);
+    for(const offset of [-.159,.159]) rounded(body,seat,'Seat bolster',side*.37+offset,belt+.17,pillarsFront-.741,.082,.424,.15,.041).rotation.x=-.12;
+    for(const end of [-1,1]) {
+      rounded(body,dark,'Damper',side*w*.722,.466,end*axle,.089,.35,.09,.03);
+      rounded(body,metal,'Axle housing',side*w*.38,r,end*axle,w*.78,.096,.096,.04);
+    }
+  }
   pane('Rear glass',[[-cabinWidth,glassBottom,pillarsRear],[cabinWidth,glassBottom,pillarsRear],
     [cabinWidth*.95,glassTop,rearTop],[-cabinWidth*.95,glassTop,rearTop]]);
   rounded(body,dark,'Dashboard',0,glassBottom+.010,pillarsFront-.12,cabinWidth*1.73,.112,.23,.027);
@@ -158,7 +194,7 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     pane('Rear side window',[[x,glassBottom,mid-.024],[x,glassBottom,pillarsRear],
       [rakedX,glassTop,rearTop],[rakedX,glassTop,mid-.024]]);
     for(const [z,top] of [[pillarsFront,frontTop],[mid,mid],[pillarsRear,rearTop]]) {
-      tube(body,trim,'Cabin pillar',[[x,glassBottom-.035,z],[rakedX,glassTop,top]],.028);
+      tube(body,trim,'Cabin pillar',[[x,glassBottom-.035,z],[rakedX,glassTop,top]],.034);
     }
     tube(body,trim,'Roof rail',[[rakedX,glassTop,frontTop],[rakedX,glassTop,rearTop]],.026);
     tube(body,trim,'Window beltline',[[x,glassBottom,pillarsFront],[x,glassBottom,pillarsRear]],.016);
@@ -170,7 +206,12 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     const back=rounded(body,seat,'Seat back',side*.37,belt+.173,seatZ-.209,.39,.43,.115,.043);
     back.rotation.x=-.12;
     rounded(body,seat,'Head restraint',side*.37,belt+.423,seatZ-.232,.20,.13,.104,.039);
-    if(!pickup) rounded(body,seat,'Rear bench',side*.37,belt-.063,pillarsRear+.46,.48,.132,.35,.039);
+    if(!pickup) {
+      if(side<0) rounded(body,dark,'Cargo lining',0,belt+.019,pillarsRear+.65,1.35,.06,1.23,.023);
+      rounded(body,seat,'Rear bench',side*.34,belt+.037,pillarsRear+.71,.65,.135,.42,.046);
+      rounded(body,seat,'Rear backrest',side*.34,belt+.168,pillarsRear+.46,.665,.301,.111,.038).rotation.x=-.15;
+      rounded(body,seat,'Rear headrest',side*.38,belt+.352,pillarsRear+.425,.224,.137,.112,.051);
+    }
     for(const z of short?[mid+.11]:[mid+.16,pillarsRear+.21]) {
       rounded(body,gloss,'Flush door handle',side*w*.917,belt-.074,z,.018,.024,.131,.007);
     }
@@ -184,8 +225,8 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
         const theta=Math.PI*i/arcs;
         const sy=Math.sin(theta),cz=Math.cos(theta);
         const archY=r+Math.min(sy,.96)*(r+.098);
-        points.push(side*w*.93,archY,z+cz*(r+.113));
-        points.push(side*w*.972,r+Math.min(sy,.96)*(r+.061),z+cz*(r+.072));
+        points.push(side*w*.975,archY,z+cz*(r+.113));
+        points.push(side*w*.997,r+Math.min(sy,.96)*(r+.061),z+cz*(r+.072));
         points.push(side*w*.959,r+Math.min(sy,.96)*(r+.047),z+cz*(r+.061));
         if(i>0) for(let strip=0;strip<2;strip++) {
           const a=3*(i-1)+strip,b=a+3;
@@ -200,7 +241,7 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
       mesh(body,fender,trim,'Integrated wheel arch');
       const joint=new T.Group(), rolling=new T.Group();
       joint.name=`Wheel_${end>0?'F':'R'}${side<0?'L':'R'}`;
-      joint.position.set(side*w*.855,r,z);
+      joint.position.set(side*w*.86,r,z);
       rolling.name='Rolling';joint.add(rolling);root.add(joint);
       tire(rolling,side,r,{rubber,trim,alloy,rotor});
     }
@@ -225,6 +266,8 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     rounded(body,brake,'Tailgate LED strip',0,belt-.128,tail-.018,w*1.37,.017,.013,.005);
   }
 
+  rounded(body,gloss,'Liftgate handle',0,belt-.214,tail-.019,.259,.042,.044,.015);
+  rounded(body,trim,'Plate frame',0,belt-.335,tail-.018,.485,.152,.047,.019);
   combineStaticBody(body);
   return root;
 
@@ -250,8 +293,12 @@ export function sculptOffroad(spec,{material,mesh,box,oval,skin}) {
     tread.forEach((part)=>part.dispose());
     const barrel=mesh(group,new T.CylinderGeometry(radius*.61,radius*.61,.21,22),trim,'Wheel barrel');
     barrel.rotation.z=Math.PI/2;
-    const disc=mesh(group,new T.CylinderGeometry(radius*.45,radius*.45,.02,22),rotor,'Brake rotor',side*.107);
+    const disc=mesh(group,new T.CylinderGeometry(radius*.52,radius*.52,.02,22),rotor,'Brake rotor',side*.107);
     disc.rotation.z=Math.PI/2;
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      rounded(group,trim,'Lug',side*.166,.061*Math.cos(a),.061*Math.sin(a),.012,.021,.021,.005);
+    }
     const rim=mesh(group,new T.TorusGeometry(radius*.594,.010,7,32),alloy,'Machined rim',side*gauge);
     rim.rotation.y=Math.PI/2;
     for(let i=0;i<10;i++) {

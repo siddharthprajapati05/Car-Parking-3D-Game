@@ -192,6 +192,8 @@ for(const [index,points] of routes.entries()) {
   }
 }
 
+// Keep service lanes away from starts, bridge rails and parking maneuvers.
+const serviceLanes=new Map([[4,6.5],[9,-11.6],[12,-12],[14,16],[19,21],[24,-23.5],[28,-23],[29,4]]);
 const earlyBridges=new Map([
   [5,[[0,'Opening bridge']]],
   [6,[[0,'Opening bridge'],[2,'Mid-course bridge']]],
@@ -250,6 +252,11 @@ function advancedBridges(level) {
 for(const [index,level] of levels.entries()) {
   const [theme,landmark,maneuver,accent,time]=levelDesigns[index];
   Object.assign(level,{theme,landmark,maneuver,accent,time});
+  level.serviceLane=serviceLanes.get(index+1);
+  if([8,18,28].includes(index+1))level.weather='Heavy rain';
+  else if([9,19,24,29].includes(index+1))level.weather='Fog';
+  else if(level.type==='mall'||level.type==='roof')level.weather='Sunset';
+  else if(level.type==='city')level.weather='Rain';
   if(index===24) level.grade=[[-22,-2.5],[-13,-2.5],[-3,-1.8],[6,-.9],[17,0],[22,0]];
   if(index===17) Object.assign(level,{sky:0x344559,sun:0xb2ceff});
   if(index===27) Object.assign(level,{sky:0x3e5266,sun:0xaeccdf});

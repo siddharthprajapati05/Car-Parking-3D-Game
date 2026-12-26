@@ -1,7 +1,9 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { MeshoptEncoder } from 'meshoptimizer';
-import { cars } from '../src/cars.js';
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { cars, trafficCarIds } from '../src/cars.js';
 import { sculptCar } from './car-art.js';
 
 globalThis.FileReader = class {
@@ -10,10 +12,45 @@ globalThis.FileReader = class {
     this.onloadend();
   }
 };
-await MeshoptEncoder.ready;
+await Promise.all([MeshoptEncoder.ready,MeshoptSimplifier.ready]);
 await mkdir(new URL('../public/models/', import.meta.url), { recursive: true });
 for (const [index, spec] of Object.entries(cars)) {
-  const input = Buffer.from(await new GLTFExporter().parseAsync(sculptCar(spec), { binary: true }));
+  const car=sculptCar(spec);
+  await save(index,car);
+  if(trafficCarIds.includes(Number(index))) await save('traffic-'+index,trafficModel(car));
+}
+
+// Parked cars never articulate. Bake transforms, batch by material and compact
+// the simplified vertex buffers before compression to avoid work during loading.
+function trafficModel(car){
+  const groups=new Map(),root=new T.Group();
+  car.updateMatrixWorld(true);
+  car.traverse(part=>{
+    if(!part.isMesh||part.name==='CollisionHull')return;
+    const geo=part.geometry.clone().applyMatrix4(part.matrixWorld);
+    for(const attr of Object.keys(geo.attributes)) if(!['position','normal'].includes(attr))geo.deleteAttribute(attr);
+    if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i));
+    if(!groups.has(part.material))groups.set(part.material,[]);
+    groups.get(part.material).push(geo);
+  });
+  for(const [material,parts] of groups){
+    const geometry=mergeGeometries(parts);
+    const indices=Uint32Array.from(geometry.index.array);
+    const [reduced]=MeshoptSimplifier.simplify(indices,geometry.attributes.position.array,3,Math.max(3,Math.floor(indices.length*.065)*3),.03,['Permissive']);
+    if(!reduced.length) continue;
+    const [mapping,count]=MeshoptSimplifier.compactMesh(reduced);
+    for(const [name,attribute] of Object.entries(geometry.attributes)){
+      const output=new T.BufferAttribute(new Float32Array(count*3),3);
+      mapping.forEach((to,from)=>{if(to<count)output.copyAt(to,attribute,from)});
+      geometry.setAttribute(name,output);
+    }
+    geometry.setIndex(Array.from(reduced));
+    root.add(new T.Mesh(geometry,material));
+  }
+  return root;
+}
+async function save(index,model){
+  const input = Buffer.from(await new GLTFExporter().parseAsync(model, { binary: true }));
   const jsonLength = input.readUInt32LE(12);
   const gltf = JSON.parse(input.toString('utf8', 20, 20 + jsonLength));
   const source = input.subarray(28 + jsonLength);
@@ -47,5 +84,5 @@ for (const [index, spec] of Object.entries(cars)) {
   out.writeUInt32LE(padded(offset), 20 + jsonBytes); out.write('BIN\0',24 + jsonBytes);
   Buffer.concat(compressed).copy(out, 28 + jsonBytes);
   await writeFile(new URL(`../public/models/${index}.glb`, import.meta.url), out);
-  console.log(spec.name, out.length, 'bytes');
+  console.log(index, out.length, 'bytes');
 }

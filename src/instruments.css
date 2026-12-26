@@ -1,0 +1,58 @@
+#route-map{position:absolute;left:var(--edge,14px);top:90px;width:clamp(92px,10vw,142px);border-radius:15px;background:#0a1b29df}
+#mirrors{position:absolute;inset:0;pointer-events:none}
+#mirrors span{position:absolute;top:42%;width:clamp(108px,12vw,196px);aspect-ratio:2;left:var(--edge,12px);border:3px solid #0f1a23;box-shadow:0 0 0 1px #91a2b2;border-radius:6px;font-size:10px;font-weight:850;text-indent:6px;line-height:20px;text-shadow:0 1px 3px #000}
+#mirrors span:nth-child(2){width:clamp(158px,19vw,320px);aspect-ratio:3.5;left:50%;transform:translateX(-50%);top:104px}
+#mirrors span:last-child{left:auto;right:var(--edge,12px)}
+#restart-count{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:#0d1d2ee8;border-radius:50%;border:3px solid var(--accent);font-size:54px;font-weight:800;text-align:center;width:90px;line-height:84px}
+.touch .key-guide,.touch.in-run .topbar,.touch.in-run .footer{display:none}
+.touch #main{padding:0}
+.touch #viewport:not(.driving){height:calc(100dvh - 137px)}
+.touch #view-name{display:none}
+#ghost-badge{position:absolute;top:72px;left:var(--edge,14px);padding:4px 9px;color:#83e9ff;background:#102332ed;font-weight:700;font-size:12px;border-radius:6px}
+#ghost-badge:not([hidden])+#route-map{top:103px}
+@media(max-width:730px){.touch #viewport:not(.driving){height:calc(100dvh - 94px)}}
+
+.touch.in-run #viewport{height:100dvh;border:0;border-radius:0}
+.touch .footer{justify-content:flex-end;padding-right:12px}
+.touch .view-controls{top:10px;right:10px;gap:5px}
+.touch .view-controls button{width:40px;height:40px}
+.touch .mission{max-height:calc(100% - 102px);overflow:auto;pointer-events:auto;touch-action:pan-y}
+.touch .mission #start{min-height:40px}
+.touch .driving .mission{top:9px;left:12px;transform:none;width:min(430px,calc(100% - 76px));max-height:none;overflow:visible}
+.touch.in-run #view-name,.touch.in-run #drive-badge,.touch.in-run #directional,.touch.in-run #alignment,.touch.in-run #steering{display:none}
+.touch .driving .telemetry{bottom:calc(90px + env(safe-area-inset-bottom))}
+.touch #route-map{top:100px;left:12px;width:86px}
+#pedals{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px}
+#pedals div{display:flex;gap:clamp(4px,1.4vw,12px)}
+#pedals button{touch-action:none;-webkit-touch-callout:none;width:clamp(50px,16vw,84px);height:clamp(58px,14vh,76px);border-radius:16px;background:#102332e8;border:1px solid #91b1bfaa;font-weight:850;font-size:14px;box-shadow:0 4px 10px #09121b50}
+#pedals div:first-child button{font-size:38px;line-height:1}
+#pedals [data-input=throttle]{color:#72ffdb;border-color:#5ff1be}
+#pedals [data-input=brake]{color:#ffab9a;border-color:#ea8472}
+#pedals button.pressed{background:var(--accent);color:#0d1928;transform:translateY(3px)}
+@media(max-width:720px){
+  #mirrors span{width:25vw;top:46%}
+  #mirrors span:nth-child(2){top:112px;width:38vw;left:calc(50% + 14px)}
+  .touch .driving .mission #start{max-width:65px}
+  .touch .driving .telemetry{bottom:calc(100px + env(safe-area-inset-bottom))}
+}
+@media(max-height:560px) and (orientation:landscape){
+  .touch #viewport:not(.driving){height:calc(100dvh - 74px)}
+  .touch .mission{max-height:calc(100% - 82px)}
+  .touch #viewport:not(.driving) .telemetry{left:auto;right:8px;transform:none}
+  .touch #viewport:not(.driving) .mission .mission-top,.touch #viewport:not(.driving) .mission .run-goals{display:none}
+  .touch #ghost-badge{top:95px;left:10px;font-size:10px}
+  .touch #ghost-badge:not([hidden])+#route-map{top:10px}
+  .touch .driving .mission{left:50%;transform:translateX(-50%);padding:5px 10px;width:50%}
+  .touch .driving .mission #start{min-height:34px}
+  .touch .view-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;width:136px}
+  .touch .view-controls button{width:36px;height:36px}
+  .touch .driving .telemetry{top:auto;bottom:6px}
+  .touch .driving .stat,.touch .driving .cluster{min-width:0;min-height:42px;padding:4px 7px}
+  .touch .driving .stat svg,.touch .sensor,.touch .driving .damage,.touch .gauge small{display:none}
+  .touch .driving .gauge{width:34px;height:34px}
+  .touch .driving .gauge span,.touch .driving .stat strong{font-size:14px}
+  .touch #route-map{top:10px;width:78px}
+  .touch #mirrors span{top:39%;width:17vw}
+  .touch #mirrors span:nth-child(2){top:64px;left:50%;width:22vw}
+  #pedals button{width:clamp(44px,8.5vw,76px);height:56px}
+}
