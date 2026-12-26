@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cars, carIds, paintColors, glowColors, restoreGarage } from './cars.js';
+import { cars, starterCar, carIds, paintColors, glowColors, restoreGarage } from './cars.js';
 import { baySize, levels, lotHalfDepth, roadHeight, tollWait, furthestUnlockedLevel, resumeLevel } from './levels.js';
 import { parkingManeuvers } from './level-designs.js';
 import { createDrive, driveStep, clearance, parkingCheck, parkingHold, practiceDrillResult } from './driving.js';
@@ -44,7 +44,7 @@ const names=['Chase cam','Cockpit','Top-down','Reverse cam'];
 const qualities=['Low','Medium','High'];
 let defaultQuality=matchMedia('(pointer:coarse)').matches?'Low':'Medium';
 const storageKey='parking-panic.simulator.v1';
-let data={coins:240,owned:[0],selected:0,completed:{},medals:{},records:{},kits:{},quality:defaultQuality,muted:false,lastLevel:0};
+let data={coins:240,owned:[0,starterCar],selected:starterCar,completed:{},medals:{},records:{},kits:{},quality:defaultQuality,muted:false,lastLevel:0};
 let storage, platformMuted=false, focused=true;
 function loadSave(sdk) {
   try { storage=window.localStorage; } catch { /* Some iframes disable standalone storage. */ }
@@ -437,14 +437,16 @@ function renderGarage() {
   ui['car-weight'].textContent=`${car.mass.toLocaleString()} kg`;
   if(!ui['car-picker'].options.length) {
     const offroad=document.createElement('optgroup'), sport=document.createElement('optgroup');
+    const luxury=document.createElement('optgroup');
+    luxury.label='Signature collection';
     offroad.label='Off-road collection'; sport.label='Performance collection';
     fleet.forEach((index)=>{
       const entry=cars[index];
       const option=document.createElement('option');
       option.value=String(index);option.textContent=entry.name;
-      (entry.style?sport:offroad).append(option);
+      (entry.luxury?luxury:entry.style?sport:offroad).append(option);
     });
-    ui['car-picker'].append(offroad,sport);
+    ui['car-picker'].append(luxury,offroad,sport);
   }
   ui['car-picker'].value=String(showroomIndex);
   ui.equip.textContent=data.selected===showroomIndex?'Equipped':owned?'Equip vehicle':`Unlock · ${car.cost} coins`;
@@ -470,12 +472,13 @@ function renderGarage() {
       return item;
     }));
   }
+  if(desktop)ui.fleet.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   const defaults={
-    finish:0,seats:0,paint:paintColors.indexOf(car.color),wheels:car.defaultWheels??0,tint:car.defaultTint??0,glow:0,
+    finish:0,seats:car.defaultSeats??0,paint:paintColors.indexOf(car.color),wheels:car.defaultWheels??0,tint:car.defaultTint??0,glow:0,
   };
   const colorStyle=(color)=>'#'+color.toString(16).padStart(6,'0');
   const options=[
-    ['Body paint','paint',paintColors.map(colorStyle),['Crimson','Pearl','Graphite','Cobalt','Sage','Bronze','Sapphire','Titanium','Racing Green','Desert Sand','Canyon Red','Steel Blue','Copper','Glacier','Storm Gray','Metallic Black','Atlantic Blue','Midnight Plum']],
+    ['Body paint','paint',paintColors.map(colorStyle),['Crimson','Pearl','Graphite','Cobalt','Sage','Bronze','Sapphire','Titanium','Racing Green','Desert Sand','Canyon Red','Steel Blue','Copper','Glacier','Storm Gray','Metallic Black','Atlantic Blue','Midnight Plum','Aurora','Rosso','Oxford Blue','Viridian','Ember']],
     ['Alloy wheels','wheels',['Silver','Dark','Gold']],
     ['Window tint','tint',['Clear','Smoke','Limo']],
     ['Underglow','glow',['Off',...glowColors.slice(1).map(colorStyle)],['Off','Ice','Violet','Mint','Red']],
@@ -484,13 +487,14 @@ function renderGarage() {
     options[1][2].push('Bronze','Ice');
     options.splice(1,0,['Finish','finish',['Gloss','Matte','Metallic']]);
     options.push(['Interior','seats',['Onyx','Tan','Ivory','Wine']]);
-    if(badges[6][1]){options[0][2].push('#48ffe2');options[0][3].push('Aurora')}
+
   }
   ui.swatches.replaceChildren(...options.map(([label,name,values,labels])=>{
     const group=document.createElement('div'); group.className='swatch-row';
     const title=document.createElement('span'); title.textContent=label;
     const row=document.createElement('div');
     values.forEach((value,i)=>{
+      if(name==='paint'&&i===18&&(!desktop||!badges[6][1]))return;
       const button=document.createElement('button'); button.className='swatch';
       const text=labels?.[i]??value;
       button.title=text; button.setAttribute('aria-label',label+' '+text);

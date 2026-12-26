@@ -99,20 +99,21 @@ export function customize(vehicle, kit={}) {
   const {materials,glow,index}=vehicle;
   const spec=cars[index];
   const wheels=kit.wheels??spec.defaultWheels??0, tint=kit.tint??spec.defaultTint??0;
-  materials.Paint.color.setHex(kit.paint===18?0x48ffe2:paintColors[kit.paint]??spec.color);
+  materials.Paint.color.setHex(paintColors[kit.paint]??spec.color);
   const finish=kit.finish??0;
-  materials.Paint.metalness=[.43,.14,.79][finish]??.43;
-  materials.Paint.roughness=[.235,.68,.165][finish]??.235;
-  materials.Paint.clearcoat=finish===1?.05:.92;
+  materials.Paint.metalness=[.53,.14,.76][finish]??.43;
+  materials.Paint.roughness=[.175,.65,.145][finish]??.235;
+  materials.Paint.clearcoat=finish===1?.05:1;
+  materials.Paint.clearcoatRoughness=finish===1?.42:.085;
   const seats=materials['Seat upholstery']??materials['Cognac leather']??materials.Leather;
-  if(seats) seats.color.setHex([0x242931,0x965334,0xc3b9a1,0x873336][kit.seats??0]);
+  if(seats) seats.color.setHex([0x242931,0x965334,0xc3b9a1,0x873336][kit.seats??spec.defaultSeats??0]);
   const texture=vehicle.plate.material.map;
   const ctx=texture.image.getContext('2d');
   ctx.fillStyle='#e6edf4';ctx.fillRect(0,0,384,90);
   ctx.fillStyle='#13202a';ctx.font='bold 75px monospace';ctx.textAlign='center';
   ctx.fillText(kit.plate||'PANIC',192,71,354);
   texture.needsUpdate=true;
-  materials.Alloy.color.setHex([0xb7bfc6,spec.defaultWheels?0x20262d:0x323741,0xd2ad73,0x986043,0xd9efff][wheels]??0xb7bfc6);
+  materials.Alloy.color.setHex([0xc3ccd1,spec.defaultWheels?0x39404b:0x323741,0xd2ad73,0x986043,0xd9efff][wheels]??0xb7bfc6);
   for (const pivot of vehicle.wheels) {
     let spokeIndex=0;
     for (const part of pivot.children[0].children) {
@@ -122,7 +123,7 @@ export function customize(vehicle, kit={}) {
       spokeIndex++;
     }
   }
-  materials.Glass.opacity=[.52,.72,.87][tint]??.40;
+  materials.Glass.opacity=[.60,.79,.92][tint]??.40;
   materials.Glass.color.setHex([0x374956,0x223041,0x101520][tint]??0x657c8a);
   glow.visible=Boolean(kit.glow); glow.material.color.setHex(glowColors[kit.glow]??0);
 }

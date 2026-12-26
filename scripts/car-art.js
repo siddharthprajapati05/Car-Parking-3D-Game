@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { buildPremiumDetails, buildCabinGlazing, performanceSpoke, combineStaticBody } from './premium-art.js';
 import { sculptOffroad } from './offroad-art.js';
+import { sculptSignature } from './signature-art.js';
 import { sculptG82 } from './g82-art.js';
 import { buildLuxuryShell } from './luxury-shell.js';
 
@@ -46,6 +47,7 @@ function skin(g, mat, name, rings) {
 }
 
 export function sculptCar(spec) {
+  if(spec.luxury) return sculptSignature(spec);
   if(spec.style==='boreal') return sculptG82(spec);
   if(spec.offroad) return sculptOffroad(spec,{material,mesh,box,oval,skin});
   const car = new T.Group();
